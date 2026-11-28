@@ -36,7 +36,7 @@ interface DshSessionView {
 }
 ```
 
-A future DSH host plugin can pass `Agent.session` directly because it is structurally richer than this view. The adapter remains independent from host lookup/initiator mechanics.
+The host tool passes the calling agent's `session` directly. It satisfies this interface through the public DSH Session type.
 
 ## Fold contract
 
@@ -59,8 +59,8 @@ The adapter returns `unavailable` rather than guessing when:
 - no live Session is available;
 - the Session has no cwd;
 - its cwd does not match the requested Sightline cwd;
-- no durable typed `agent-instructions` source exists, because an empty workspace cannot then be distinguished from a composition where the instruction plugin is absent;
-- an observed `agent-instructions` payload no longer matches the documented durable shape;
+- the current surface has no visible typed instruction source, including after compaction hides the last one;
+- a visible instruction payload has an incompatible durable shape;
 - Session access throws.
 
 An unavailable DSH surface remains `unknown`, not `absent`, in cross-agent comparison.
@@ -69,4 +69,4 @@ An unavailable DSH surface remains `unknown`, not `absent`, in cross-agent compa
 
 The first integration test uses the same durable event/source shape demonstrated by upstream's committed `agent-instructions` snapshot. It exercises baseline `set`, dynamic `replace`, `remove`, current-surface filtering, cwd binding, absence of provenance, and incompatible source shape.
 
-This proves the adapter's runtime-provenance fold without claiming that the full installable DSH bundle or UI integration is complete. Host wiring and packed-plugin smoke remain later milestones.
+A visible, compatible baseline with zero changes establishes an observed empty surface. Host wiring and distribution have separate checks in [DSH host integration](DSH_HOST_TOOL.md) and [packaging](PACKAGING.md).

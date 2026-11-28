@@ -103,6 +103,36 @@ test('DSH observed adapter fails closed when no typed instruction provenance exi
   assert.equal(surface.diagnostics[0]?.code, 'dsh-agent-instructions-provenance-unavailable')
 })
 
+test('only visible provenance can establish or invalidate the observed surface', async () => {
+  const valid = userMessageEvent(1, { baseline: true, changes: [] })
+  const malformed = { ...valid, seq: 2, data: { source: { kind: 'agent-instructions' } } }
+  for (const [visible, expected] of [
+    [[1], 'observed'], [[], 'unavailable'], [[2], 'unavailable'],
+  ] as const) {
+    const session = dshSession([valid, malformed], visible)
+    const surface = await new DshObservedAdapter({ getSession: () => session }).resolve({
+      repositoryRoot: REPOSITORY_ROOT, cwd: CWD,
+    })
+    assert.equal(surface.evidence, expected)
+  }
+  const hiddenOnly = dshSession([valid], [])
+  const result = await new DshObservedAdapter({ getSession: () => hiddenOnly }).resolve({
+    repositoryRoot: REPOSITORY_ROOT, cwd: CWD,
+  })
+  assert.equal(result.evidence, 'unavailable')
+})
+
+test('custom DSH home remains a user-global instruction source', async () => {
+  const session = dshSession([userMessageEvent(1, { changes: [
+    { action: 'set', scope: 'user-global\u0000AGENTS.md', path: '$DSH_HOME/AGENTS.md' },
+  ] })], [1])
+  const surface = await new DshObservedAdapter({ getSession: () => session }).resolve({
+    repositoryRoot: REPOSITORY_ROOT, cwd: CWD,
+  })
+  assert.equal(surface.sources[0]?.scope, 'user-global')
+  assert.equal(surface.sources[0]?.sourceKey, 'global:dsh:$DSH_HOME/AGENTS.md')
+})
+
 test('DSH observed adapter refuses a live Session belonging to another cwd', async () => {
   const session = dshSession([
     userMessageEvent(1, {

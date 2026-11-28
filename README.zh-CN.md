@@ -8,7 +8,7 @@
 
 在同一个仓库、同一个工作目录下，直接比较 DeepSeek Harness 实际加载了哪些工作区指令，以及 Codex 和 Claude Code 按各自规则会加载哪些指令。
 
-> **状态：v0.1.0。** 首个公开版本现已通过 npm 与 GitHub Releases 发布。核心比较、DSH 运行时观测、Codex / Claude 预测、可安装的 DSH Bundle、clean-profile 验证以及专用 DSH Web ToolView 均已实现并测试。
+**0.2.0 新功能**　可以在 Web 面板或聊天中比较两个目录，查看哪些文件被跳过、哪些只读取了一部分，以及哪些规则尚待触发。
 
 ## 为什么需要 Sightline
 
@@ -41,9 +41,13 @@ packages/api/AGENTS.md ●           ●
 .claude/rules/always.md                         ●
 ```
 
-DSH Web ToolView 使用同一份 canonical report，并明确显示 `Observed` / `Predicted` / `Unavailable` 与 `Present` / `Absent` / `Unknown` 状态。
+DSH Web 面板在每个 Agent 的列头说明证据来自会话观测、加载规则预测，或当前不可用。文件格单独显示已加载、未加载或加载状态未知。跨目录比较时先显示变化，展开 **Current directory matrix** 即可查看起始目录的逐文件明细。
 
-| Agent | v0.1 证据类型 |
+在 0.2.0 中，面板和 DSH 的工具回答都会在文件旁列出 Codex 优先选择的文件、部分读取的字节数与总字节数，以及 Claude 哪条规则要等到读取匹配文件时才可能生效。即使目前没有 Agent 加载，该条件规则也会独占一行。
+
+共同来源的相对顺序相反时，面板会列出两个 Agent 各自的顺序。DSH 一列按当前会话可见的指令变更排列。Codex 候补文件名与项目字节预算的配置方式见[宿主配置示例](docs/DSH_HOST_TOOL.md#codex-prediction-settings)。
+
+| Agent | 证据类型 |
 | --- | --- |
 | DeepSeek Harness | 在可用时，从当前 DSH Session 的持久化 typed instruction provenance 中获得 **Observed** 证据 |
 | Codex | 根据公开规则与本地文件推导 **Predicted** 结果 |
@@ -53,13 +57,13 @@ Sightline 不会把预测结果包装成运行时观测事实。
 
 ## 安装
 
-v0.1 的主要公开分发方式是预构建 npm 包：
+0.2.0 在 npm 上架后，用以下命令安装到 DSH Web 配置。
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.1.0
+dsh plugin --profile web add dsh-sightline@0.2.0
 ```
 
-该包已在 npm 发布为 `dsh-sightline@0.1.0`。从源码或本地 tarball 开发时，请阅读 [`docs/PACKAGING.md`](docs/PACKAGING.md)。
+发布前验证本地包时，在压缩包所在目录运行 `dsh plugin --profile web add ./dsh-sightline-0.2.0.tgz`。使用 DSH `0.1.1-rc.2` 时，即使插件能正常加载，pnpm 也可能提示当前配置缺少宿主的 peer 依赖。验证方法见[安装检查](docs/PACKAGING.md#host-peer-dependency-notice)。
 
 ## 使用
 
@@ -77,7 +81,9 @@ Use sightline and tell me where the DSH, Codex, and Claude instruction views div
 
 Sightline 会基于同一个实时 Session `cwd` 与同一个仓库根目录解析三列结果。
 
-## v0.1 做什么
+安装 0.2.0 后，可以问「用 Sightline 比较当前目录和仓库里的 `packages/api`」。工具参数为 `{"compareTo":"packages/api"}`，也可以用 `.` 指定仓库根目录。面板和工具回答都会列出各 Agent 的来源增减和共同来源的相对顺序变化。DSH 的观测绑定当前会话，另一个目录显示 `Unavailable`。[目录比较说明](docs/DSH_HOST_TOOL.md#compare-two-directories)
+
+## Sightline 的功能
 
 1. **Discover**：发现与三类 Agent 相关的指令来源；
 2. **Resolve**：分别得到三类 Agent 的有效指令面；
@@ -117,15 +123,15 @@ Sightline 是 local-first、read-only 工具，但 **local-first 并不意味着
 - Sightline 自身不会调用任何 Sightline 自有的远程服务；
 - Sightline 不会修改工作区指令文件；
 - 完整 canonical report 会作为 DSH Tool metadata 保留，供 Web ToolView 与 replay 使用，其中包含 `repositoryRoot` / `cwd` 等工作区身份信息；ToolView 可能显示绝对 Session `cwd` 与完整 diagnostic message。任何能够访问该 DSH Web Session 的人都可能看到这些信息，其访问控制由 DSH Web 自身负责；
-- **发送给模型的文本投影更窄**：默认只包含 source identity、evidence label、presence state 与 diagnostic code，并省略绝对工作区路径和完整 diagnostic message；
+- 发送给模型的文本包含来源、证据类型、加载状态、逐文件的选择原因与字节数，以及诊断代码。默认省略绝对工作区路径和完整诊断消息；
 - 这部分 model-facing output 与其他 DSH Tool output 一样，由当前 Session 配置的模型 / Provider 处理；
 - Sightline 不会把指令文件正文上传到 Sightline 自有服务。
 
-完整边界见 [`docs/PRODUCT_CONTRACT.md`](docs/PRODUCT_CONTRACT.md) 与 [`SECURITY.md`](SECURITY.md)。
+完整边界见 [`docs/PRODUCT_CONTRACT.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/PRODUCT_CONTRACT.md) 与 [`SECURITY.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/SECURITY.md)。
 
 ## 兼容性
 
-v0.1 当前验证基线：
+0.2.0 的兼容性验证基线如下。
 
 - DeepSeek Harness `0.1.1-rc.2`；
 - upstream DSH commit `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`；
@@ -159,23 +165,25 @@ Codex 与 Claude Code adapter 同样保留独立的 compatibility identity。对
 pnpm run check
 ```
 
+在开发仓库中运行 `pnpm run check:runtime` 可单独启动三套 CLI 的隔离兼容性检查。所需程序、路径配置及测试场景见[实测说明](docs/COMPATIBILITY.md#isolated-cli-check)。
+
 ## 文档
 
 | 文档 | 作用 |
 | --- | --- |
-| [`docs/PRODUCT_CONTRACT.md`](docs/PRODUCT_CONTRACT.md) | v0.1 产品、证据、隐私与非目标边界 |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 系统边界与数据模型 |
-| [`docs/DSH_RUNTIME_SEAM.md`](docs/DSH_RUNTIME_SEAM.md) | DSH authoritative provenance seam |
+| [`docs/PRODUCT_CONTRACT.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/PRODUCT_CONTRACT.md) | v0.1 产品、证据、隐私与非目标边界 |
+| [`docs/ARCHITECTURE.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/ARCHITECTURE.md) | 系统边界与数据模型 |
+| [`docs/DSH_RUNTIME_SEAM.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/DSH_RUNTIME_SEAM.md) | DSH authoritative provenance seam |
 | [`docs/DSH_HOST_TOOL.md`](docs/DSH_HOST_TOOL.md) | live Session ownership 与文件系统绑定 |
 | [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) | resolver / runtime compatibility identity |
 | [`docs/PACKAGING.md`](docs/PACKAGING.md) | npm / bundle 打包与 clean-profile 验证 |
-| [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) | v0.1 公开发布 Gate |
+| [`docs/RELEASE_CHECKLIST.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/RELEASE_CHECKLIST.md) | v0.1 公开发布 Gate |
 
 ## 贡献
 
-欢迎高质量 Issue 和聚焦的 Pull Request。进行非小型修改前，请先阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
+欢迎高质量 Issue 和聚焦的 Pull Request。进行非小型修改前，请先阅读 [`CONTRIBUTING.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/CONTRIBUTING.md) 与 [`AGENTS.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/AGENTS.md)。
 
-安全问题请按 [`SECURITY.md`](SECURITY.md) 的方式报告。
+安全问题请按 [`SECURITY.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/SECURITY.md) 的方式报告。
 
 ## License
 

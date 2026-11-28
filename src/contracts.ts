@@ -30,6 +30,17 @@ export interface SurfaceDiagnostic {
   message: string
 }
 
+export type SourceReason =
+  | { kind: 'shadowed'; selectedPath: string }
+  | { kind: 'partial'; includedBytes: number; totalBytes: number }
+  | { kind: 'deferred' }
+
+export interface SourceDecision {
+  sourceKey: string
+  displayPath: string
+  reason: SourceReason
+}
+
 export interface EffectiveInstructionSurface {
   agent: AgentId
   evidence: EvidenceKind
@@ -37,6 +48,10 @@ export interface EffectiveInstructionSurface {
   /** Identifies the documented/runtime semantics implemented by the adapter. */
   resolverVersion: string
   sources: readonly InstructionSource[]
+  /** Per-file decisions can also describe a source that was never loaded. */
+  decisions?: readonly SourceDecision[]
+  /** Discovered sources whose activation cannot be determined from this query. */
+  uncertainSourceKeys?: readonly string[]
   diagnostics: readonly SurfaceDiagnostic[]
 }
 
@@ -58,6 +73,7 @@ export interface AgentPresence {
   agent: AgentId
   presence: Presence
   order?: number
+  reason?: SourceReason
 }
 
 export interface DivergenceRow {
@@ -72,4 +88,22 @@ export interface SightlineReport {
   cwd: string
   surfaces: Readonly<Record<AgentId, EffectiveInstructionSurface>>
   divergences: readonly DivergenceRow[]
+  directoryComparison?: DirectoryComparison
+}
+
+export interface DirectoryComparison {
+  from: string
+  to: string
+  agents: readonly AgentDirectoryComparison[]
+}
+
+export type DirectorySource = Pick<DivergenceRow, 'sourceKey' | 'displayPath'>
+
+export interface AgentDirectoryComparison {
+  agent: AgentId
+  fromEvidence: EvidenceKind
+  toEvidence: EvidenceKind
+  changes: { sourceKey: string; displayPath: string; from: Presence; to: Presence }[]
+  /** Shared sources only, in the order each directory establishes. */
+  reordered?: { from: DirectorySource[]; to: DirectorySource[] }
 }

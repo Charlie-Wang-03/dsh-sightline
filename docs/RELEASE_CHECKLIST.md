@@ -34,7 +34,7 @@ This checklist separates pre-release acceptance from launch execution and post-p
 ## D. Verification
 
 - [x] TypeScript typecheck exists.
-- [x] Automated suite contains **23** tests after repository-containment hardening. Final PR CI runs `32704836493` and `32704994326` pass Ubuntu and Windows core; the Ubuntu run executes **23 / 23 PASS** with 0 skipped, while Windows passes all applicable tests including the cross-platform directory-link case for junction containment.
+- [x] At release, CI runs `32704836493` and `32704994326` passed Ubuntu and Windows core. Ubuntu passed all **23** tests. Windows passed all applicable tests, including junction containment.
 - [x] Real DSH `ToolRuntime + SessionStore + dsh-fs-local` integration exists.
 - [x] Browser ToolView registration/render smoke exists.
 - [x] Clean-profile CI exists.
@@ -60,7 +60,7 @@ This checklist separates pre-release acceptance from launch execution and post-p
 - [x] English README rewritten around product value, proof, quick start, trust boundary, compatibility, and verification.
 - [x] Simplified Chinese README added as a first-class entry path.
 - [ ] Add one real, publication-safe Sightline ToolView screenshot to the README if it materially improves the launch page.
-- [ ] Configure GitHub repository Description and Topics after public release preparation is complete.
+- [x] The public repository has a description and discovery topics.
 - [ ] Configure a social preview image if one is available and publication-safe.
 
 ## G. Launch execution — npm publishing
@@ -76,13 +76,13 @@ This checklist separates pre-release acceptance from launch execution and post-p
 
 - [x] PR #7 merged after automated and manual gates passed; merge commit `5cd815513669b8054fad6f995794735ca287269f`.
 - [x] Confirm the six stale merged development branches and the merged release-readiness branch are absent before the public visibility change; only `main` remains.
-- [ ] Make the repository public.
-- [ ] Enable appropriate default-branch protection.
-- [ ] Enable private vulnerability reporting.
-- [ ] Add `dsh-plugin` and related discovery topics.
-- [ ] Create signed/annotated release tag `v0.1.0` according to the final repository release policy.
-- [ ] Publish GitHub Release notes tied to the exact tested commit.
-- [ ] Verify all public README links, install commands, license surfaces, and security links after visibility changes.
+- [x] The repository is public.
+- [x] GitHub reports protection enabled on `main`.
+- [x] Private vulnerability reporting is enabled.
+- [x] The repository topics include `dsh-plugin`.
+- [x] Annotated tag `v0.1.0` points to `336be02131fbb2da8c64439024c0bf392c26f0cf`.
+- [x] [GitHub Release v0.1.0](https://github.com/Charlie-Wang-03/dsh-sightline/releases/tag/v0.1.0) was published on 2026-08-27.
+- [x] Rechecked the relative links in both public READMEs, the MIT license in the npm tarball and the private reporting channel on 2026-11-27. The README installation command succeeded in a clean Web profile. After DSH composed that profile, the installed Host and client exports resolved.
 
 ## Release decision
 
@@ -97,4 +97,4 @@ The release candidate is **NO-GO** while any of the following remain unresolved:
 - final release candidate CI or smoke failing;
 - live npm package-name lookup reports a conflict.
 
-Sections A-E now pass and the npm launch/post-publication checks in Section G are complete except for the intentionally deferred Trusted Publishing/provenance migration for subsequent releases. The exact verified npm artifact is public and has passed registry-to-clean-profile validation. The remaining v0.1.0 launch work is the GitHub public-release sequence in Section H plus optional proportional polish in Section F. The current state is **GO for GitHub public launch**, subject to those explicit GitHub actions and their post-change verification.
+v0.1.0 shipped on npm and GitHub. Repository visibility, release metadata, topics, default-branch protection and private vulnerability reporting were rechecked on 2026-11-27. Open checklist items track follow-up verification and optional work.

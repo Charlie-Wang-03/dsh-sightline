@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -13,6 +13,7 @@ import ToolRuntime, { type JsonValue } from '@deepseek-ai/dsh-tools'
 
 import {
   createSightlineTool,
+  compareDirectoryReports,
   findRepositoryRoot,
   formatSightlineReportMarkdown,
 } from '../src/index.js'
@@ -110,6 +111,44 @@ test('real DSH ToolRuntime and ctx.fs produce the first three-column Sightline r
   }
 })
 
+test('mounted Sightline config controls Codex fallback priority and byte budget', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'sightline-host-config-'))
+  try {
+    const repo = path.join(root, 'repo')
+    const pkg = path.join(repo, 'pkg')
+    const cwd = path.join(pkg, 'src')
+    await mkdir(path.join(repo, '.git'), { recursive: true })
+    await put(repo, 'AGENTS.md', 'ab')
+    await put(repo, 'FIRST.md', 'shadowed by AGENTS.md')
+    await put(pkg, 'FIRST.md', 'first')
+    await put(pkg, 'SECOND.md', 'second')
+    await put(cwd, 'AGENTS.md', 'excluded after the project budget is spent')
+    const options = {
+      codexHome: path.join(root, 'codex'), claudeHome: path.join(root, 'claude'),
+      codexFallbackFilenames: ['FIRST.md', 'SECOND.md'], codexMaxProjectBytes: 5,
+    }
+    const ctx = await setupSightline(options)
+    const session = ctx.sessions.create(SessionId('configured'), { meta: { cwd } })
+    const result = await ctx.tools.execute({
+      signal: TEST_SIGNAL, callId: CallId('configured'), name: 'sightline',
+      arguments: {}, agent: agentWithSession(session),
+    })
+    if (result.isError) throw new Error(result.error.message)
+    const report = result.value as unknown as SightlineReport
+    assert.equal(report.surfaces.codex.evidence, 'predicted')
+    assert.deepEqual(report.surfaces.codex.sources.map(s => [s.sourceKey, s.provenance?.bytesIncluded]), [
+      ['repo:AGENTS.md', 2], ['repo:pkg/FIRST.md', 3],
+    ])
+    assert.equal(report.surfaces.codex.sources[1]?.provenance?.truncated, true)
+    assertPresence(report, 'repo:pkg/FIRST.md', ['unknown', 'present', 'absent'])
+    assert.deepEqual(report.divergences.find(r => r.displayPath === 'pkg/SECOND.md')?.byAgent[1], {
+      agent: 'codex', presence: 'absent', reason: { kind: 'shadowed', selectedPath: 'pkg/FIRST.md' },
+    })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('model-facing renderer omits absolute workspace paths and full diagnostic messages', () => {
   const privateRoot = '/Users/example/private/repo'
   const privateCwd = '/Users/example/private/repo/packages/api'
@@ -148,14 +187,80 @@ test('model-facing renderer omits absolute workspace paths and full diagnostic m
         diagnostics: [],
       },
     },
-    divergences: [],
+    divergences: [
+      { sourceKey: 'repo:extra', displayPath: 'extra', byAgent: [
+        { agent: 'codex', presence: 'absent', reason: { kind: 'shadowed', selectedPath: privateCwd } },
+      ] },
+      { sourceKey: 'private', displayPath: privateCwd, byAgent: [] },
+      { sourceKey: 'win', displayPath: 'C:\\Users\\example\\repo\\AGENTS.md', byAgent: [] },
+    ],
   }
 
   const rendered = formatSightlineReportMarkdown(report)
   assert.match(rendered, /dsh: dsh-session-cwd-mismatch/)
   assert.doesNotMatch(rendered, /Private diagnostic mentions/)
+  assert.doesNotMatch(rendered, /Users\\example/)
   assert.doesNotMatch(rendered, new RegExp(escapeRegExp(privateRoot)))
   assert.doesNotMatch(rendered, new RegExp(escapeRegExp(privateCwd)))
+})
+
+test('directory comparison keeps the current observed surface and predicts changes for a sibling', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'sightline-directory-'))
+  try {
+    const repo = path.join(root, 'repo')
+    const cwd = path.join(repo, 'api')
+    await mkdir(path.join(repo, '.git'), { recursive: true })
+    await put(repo, 'AGENTS.md', 'shared')
+    await put(repo, 'api/AGENTS.md', 'current')
+    await put(repo, 'web/AGENTS.md', 'target')
+    await put(repo, 'web/CLAUDE.md', 'target memory')
+    await put(repo, 'web/.claude/rules/ui.md', '---\npaths: ["*.css"]\n---\nui')
+    const ctx = await setupSightline({ claudeHome: root, codexHome: root })
+    const session = ctx.sessions.create(SessionId('sibling-comparison'), { meta: { cwd } })
+    appendInstructionBaseline(session, [{ action: 'set', scope: '.\u0000AGENTS.md', path: 'AGENTS.md' }])
+    const execute = (target: string) => ctx.tools.execute({
+      signal: TEST_SIGNAL, callId: CallId('compare'), name: 'sightline',
+      arguments: { compareTo: target }, agent: agentWithSession(session),
+    })
+    const result = await execute('web')
+    if (result.isError) throw Error(result.error.message)
+    const text = result.content.map(block => block.type === 'text' ? block.text : '').join('\n')
+    assert.deepEqual(text.split('\n\n').slice(-7), [
+      '## Directory comparison: api → web',
+      '### DSH (Observed → Unavailable)',
+      'Directory change unknown.',
+      '### Codex (Predicted → Predicted)',
+      '- Removed: api/AGENTS.md\n- Added: web/AGENTS.md',
+      '### Claude (Predicted → Predicted)',
+      '- absent → unknown: web/.claude/rules/ui.md\n- Added: web/CLAUDE.md',
+    ])
+    assert.ok(!text.includes(repo))
+    assert.deepEqual(result.meta, result.value)
+    const web = ctx.sessions.create(SessionId('web-directory'), { meta: { cwd: path.join(repo, 'web') } })
+    appendInstructionBaseline(web, [{ action: 'set', scope: 'web\u0000AGENTS.md', path: 'web/AGENTS.md' }])
+    const second = await ctx.tools.execute({ signal: TEST_SIGNAL, callId: CallId('web-view'), name: 'sightline',
+      arguments: {}, agent: agentWithSession(web) })
+    if (second.isError) throw Error(second.error.message)
+    const observed = compareDirectoryReports(result.value as unknown as SightlineReport, second.value as unknown as SightlineReport).agents[0]
+    assert.deepEqual([observed?.fromEvidence, observed?.toEvidence], ['observed', 'observed'])
+    assert.deepEqual(observed?.changes.map(c => [c.displayPath, c.from, c.to]), [
+      ['AGENTS.md', 'present', 'absent'], ['web/AGENTS.md', 'absent', 'present'],
+    ])
+    await mkdir(path.join(repo, 'inner', '.git'), { recursive: true })
+    await mkdir(path.join(root, 'outside'), { recursive: true })
+    await mkdir(path.join(repo, 'inner', 'src'), { recursive: true })
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir'
+    await symlink(path.join(root, 'outside'), path.join(repo, 'escape'), linkType)
+    await symlink(path.join(repo, 'inner', 'src'), path.join(repo, 'nested-link'), linkType)
+    for (const invalid of ['../outside', 'inner', 'nested-link', 'escape', 'missing', 'AGENTS.md', repo, '']) {
+      assert.equal((await execute(invalid)).isError, true, invalid)
+    }
+    const same = await execute('api')
+    if (same.isError) throw Error(same.error.message)
+    assert.match(JSON.stringify(same.content), /DSH \(Observed → Observed\)/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('repository-root discovery matches the DSH-style nearest marker contract', async () => {

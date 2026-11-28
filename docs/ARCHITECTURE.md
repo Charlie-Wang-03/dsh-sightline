@@ -188,7 +188,7 @@ The resolver consumes the same `ReadOnlyFileAccess` capability and exposes a com
 Current tests cover:
 
 - user/project `CLAUDE.md` layering;
-- nested project memory;
+- both project memory locations and local overlays from repository root to cwd;
 - `.claude/rules/` always-loaded entries;
 - detection and explicit deferral of path-scoped rules.
 
@@ -219,6 +219,8 @@ For each normalized source key it derives per-agent presence:
 
 `unknown` is used when an adapter surface is `unavailable` or when that adapter cannot establish the source's status.
 
+Adapters can also supply per-file `decisions`. The comparison includes their identities in the row catalog even when absent from every effective source list. A cell's optional `reason` carries the selected logical path for a shadowed candidate, included and total bytes for a partially included source, or the deferred status of a conditional rule. Only effective sources receive an order. Schema 1 reports recorded before this addition still render their original cells.
+
 The engine can therefore report:
 
 - sources shared by all established surfaces;
@@ -232,7 +234,7 @@ No prose-content similarity or contradiction inference belongs here in v0.1.
 
 The first machine-readable host surface is implemented in `src/host/dsh-tool.ts`.
 
-It registers one argument-free `sightline` tool through the public DSH `ctx.tools` registry and requires both `tools` and `fs`. DSH places the calling agent on `ToolRunContext.agent`, so runtime ownership is explicit:
+It registers one `sightline` tool through the public DSH `ctx.tools` registry and requires both `tools` and `fs`. DSH places the calling agent on `ToolRunContext.agent`, so runtime ownership is explicit:
 
 ```text
 sightline tool call
@@ -244,6 +246,8 @@ sightline tool call
 The tool does not consult a global agent list and does not infer which Session the caller intended. A call without an owning agent fails closed.
 
 The Session `cwd` is authoritative. Repository-root discovery walks upward for the nearest `.git` marker and, matching the current DSH workspace-root fallback, uses `cwd` if no marker exists. In the DSH plugin this lookup itself uses the mounted `ctx.fs` adapter. The same `{ repositoryRoot, cwd }`, file capability, and caller signal are supplied to both static adapters.
+
+With the optional `compareTo` argument the host also resolves a second directory under the same root. The pure `compareDirectoryReports` function joins two reports by source identity and compares each agent's presence and the relative order of shared sources. It preserves per-directory evidence and uncertainty. Its result is attached as the optional `directoryComparison` field on the current report.
 
 The tool returns the canonical `SightlineReport` as JSON. Its model-facing Markdown table is a pure projection of that same report, so there is still only one comparison path. Caller cancellation is observed during root/resolver I/O, and presentation of an incompatible replayed JSON value falls back to an explicit unavailable message instead of throwing.
 
@@ -261,10 +265,12 @@ The browser client registers a keyed `tool.call.toolview` for the `sightline` wi
 
 - target `cwd`;
 - three agent columns;
-- evidence badges (`Observed`, `Predicted`, `Unavailable`);
+- evidence provenance in each agent's column header;
 - source rows;
-- divergence count/filter;
-- expandable provenance details.
+- visible per-file load status and any recorded selection, byte limit, or activation condition;
+- per-agent changes first when comparing directories, with the current directory's matrix, order differences and diagnostics in a native disclosure;
+- the two sequences of shared sources when an agent pair has a relative-order reversal. The panel projects existing row orders from replay metadata. DSH order refers to visible-session transitions;
+- diagnostic codes and messages.
 
 Avoid building a general settings dashboard or context analytics suite.
 
@@ -272,7 +278,7 @@ Avoid building a general settings dashboard or context analytics suite.
 
 DeepSeek Harness currently distributes third-party plugins as installable bundles with a `dsh.bundle` manifest and `cordis.patch.yml` layer. Runtime packaging should follow the current supported bundle mechanism rather than patching the DSH repository.
 
-Current repository shape:
+Main package entry points:
 
 ```text
 dsh-sightline/
@@ -368,4 +374,4 @@ As rechecked on 2026-08-24:
 - Node: `^22.19.0 || >=24.0.0`
 - pnpm: `11.7.0`
 
-Before bundle creation or client integration, re-fetch upstream `master` and re-read the exact public seam being bound because DSH remains a developer preview.
+Before changing a DSH integration, check the upstream public contract alongside the pinned baseline.

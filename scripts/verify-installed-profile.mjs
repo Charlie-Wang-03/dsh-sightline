@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,10 +13,23 @@ const profileDir = path.resolve(profileDirArg)
 const requireFromProfile = createRequire(path.join(profileDir, 'package.json'))
 
 const packagePath = requireFromProfile.resolve('dsh-sightline/package.json')
+const installedManifest = path.join(profileDir, 'node_modules', 'dsh-sightline', 'package.json')
+assert.equal(await realpath(packagePath), await realpath(installedManifest))
 const manifest = JSON.parse(await readFile(packagePath, 'utf8'))
 
 assert.equal(manifest.name, 'dsh-sightline')
-assert.equal(manifest.version, '0.1.0')
+const project = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+assert.equal(manifest.version, project.version, 'installed version must match the release checkout')
+const packageDir = path.dirname(installedManifest)
+for (const [file, heading] of [
+  ['docs/DSH_HOST_TOOL.md', '## Compare two directories'],
+  ['docs/COMPATIBILITY.md', '## Isolated CLI check'],
+]) {
+  const guide = await readFile(path.join(packageDir, file), 'utf8')
+  assert.ok(guide.split(/\r?\n/).includes(heading), `missing ${heading} in installed ${file}`)
+}
+assert.equal(manifest.scripts?.prepare, undefined)
+assert.equal(manifest.scripts?.install, undefined)
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml')
 assert.equal(manifest.dsh?.client?.platform, 'web')
 assert.deepEqual(manifest.dsh?.client?.inject, ['@deepseek-ai/dsh-client-ui-tool'])

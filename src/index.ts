@@ -10,6 +10,7 @@ export type {
   UnavailableDshAdapterOptions,
 } from './adapters/dsh.js'
 export { AGENT_ORDER, compareInstructionSurfaces } from './compare.js'
+export { compareDirectoryReports } from './compare-directories.js'
 export {
   directoryChain,
   isWithinRepository,
@@ -39,6 +40,8 @@ export { buildSightlineReport } from './report.js'
 
 export type {
   AgentId,
+  AgentDirectoryComparison,
+  DirectoryComparison,
   AgentPresence,
   DivergenceRow,
   EffectiveInstructionSurface,
@@ -49,5 +52,7 @@ export type {
   ResolveInput,
   ScopeKind,
   SightlineReport,
+  SourceDecision,
+  SourceReason,
   SurfaceDiagnostic,
 } from './contracts.js'

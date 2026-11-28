@@ -1,6 +1,6 @@
 {
   "name": "dsh-sightline",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Compare DeepSeek Harness, Codex, and Claude Code instruction surfaces for the same workspace.",
   "keywords": [
     "deepseek-harness",
@@ -41,7 +41,10 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "README.zh-CN.md",
     "docs/PACKAGING.md",
+    "docs/DSH_HOST_TOOL.md",
+    "docs/COMPATIBILITY.md",
     "LICENSE"
   ],
   "publishConfig": {
@@ -52,7 +55,8 @@
     "build:host": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm run build && node --test dist/tests/*.test.js",
-    "check": "pnpm run typecheck && pnpm run test",
+    "check": "pnpm run test",
+    "check:runtime": "pnpm run build && node scripts/check-runtime.mjs",
     "prepare": "pnpm run build:host"
   },
   "peerDependencies": {

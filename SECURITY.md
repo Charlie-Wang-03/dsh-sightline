@@ -2,18 +2,19 @@
 
 ## Supported versions
 
-Sightline is currently a pre-1.0 project. Security fixes are provided for the latest published `0.1.x` release and the current default branch when practical.
+Sightline provides security fixes for its latest published release line and the current default branch when practical. The transition to 0.2.x takes effect when 0.2.0 is published.
 
 | Version | Supported |
 | --- | --- |
-| latest `0.1.x` | Yes |
+| latest `0.2.x` | From the publication of 0.2.0 |
+| latest `0.1.x` | Until the publication of 0.2.0 |
 | older prerelease snapshots | No guarantee |
 
 ## Reporting a vulnerability
 
 Please do not publish exploit details, credentials, private workspace paths, or sensitive session material in a public issue.
 
-After this repository is public and GitHub private vulnerability reporting is enabled, use the repository's **Security → Report a vulnerability** flow.
+Use GitHub's [private vulnerability reporting form](https://github.com/Charlie-Wang-03/dsh-sightline/security/advisories/new).
 
 If private reporting is temporarily unavailable, open a minimal public issue asking the maintainer for a private reporting channel. Do not include sensitive reproduction details in that issue.
 
@@ -28,7 +29,7 @@ A useful report includes:
 
 ## Security boundaries
 
-Sightline is a read-only inspection plugin. Its v0.1 security posture is intentionally narrow:
+Sightline is a read-only inspection plugin:
 
 - core operation does not require a Sightline-owned network service;
 - Sightline does not edit workspace instruction files;
