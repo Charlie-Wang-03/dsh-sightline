@@ -8,7 +8,7 @@
 
 See which workspace instruction sources DeepSeek Harness actually loaded — and which Codex and Claude Code would load — for the same repository and working directory.
 
-> **Status: v0.1.0.** The first public release is available on npm and GitHub Releases. Core comparison, DSH runtime observation, Codex/Claude prediction, installable DSH bundle packaging, clean-profile validation, and the dedicated DSH Web ToolView are implemented and tested.
+**New in 0.2.0** — Compare two directories in the Web panel or chat and see why a file was skipped, partially loaded or deferred.
 
 ## Why Sightline
 
@@ -31,9 +31,13 @@ packages/api/AGENTS.md ●           ●
 .claude/rules/always.md                         ●
 ```
 
-The Web ToolView renders the same canonical report with explicit evidence badges and `Present` / `Absent` / `Unknown` states.
+In the Web panel, each agent's column header tells you where its evidence comes from. Each file cell tells you whether it is loaded, not loaded, or has an unknown load status. When comparing directories, the panel shows changes first. Expand **Current directory matrix** to inspect individual files in the starting directory.
 
-| Agent | v0.1 evidence |
+In 0.2.0, both the panel and the DSH tool answer name the file Codex selected over a lower-priority candidate, show included and total bytes for a truncated source, and identify each Claude rule awaiting a matching file read. A deferred rule gets its own row even if no agent currently loads it.
+
+The panel also shows each agent's sequence when shared sources appear in different orders. DSH's sequence follows visible session transitions. For custom Codex fallback files and byte budgets, see [host settings](docs/DSH_HOST_TOOL.md#codex-prediction-settings).
+
+| Agent | Evidence |
 | --- | --- |
 | DeepSeek Harness | **Observed** from the live DSH Session's durable typed instruction provenance when available |
 | Codex | **Predicted** from documented discovery rules and local files |
@@ -43,13 +47,13 @@ Sightline never presents a prediction as observed runtime fact.
 
 ## Install
 
-The primary public v0.1 installation path is the prebuilt npm package:
+Once 0.2.0 is available on npm, install it in the DSH Web profile:
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.1.0
+dsh plugin --profile web add dsh-sightline@0.2.0
 ```
 
-The package is published on npm as `dsh-sightline@0.1.0`. For development from this repository, see [`docs/PACKAGING.md`](docs/PACKAGING.md).
+To test a local build before publication, run `dsh plugin --profile web add ./dsh-sightline-0.2.0.tgz` from the tarball directory. On DSH `0.1.1-rc.2`, pnpm can report missing host peers in the profile even when the plugin loads. See the [installation check](docs/PACKAGING.md#host-peer-dependency-notice).
 
 ## Use
 
@@ -67,7 +71,9 @@ Use sightline and tell me where the DSH, Codex, and Claude instruction views div
 
 Sightline resolves all three views against the same live Session `cwd` and repository root.
 
-## What v0.1 does
+With 0.2.0 installed, ask “Use Sightline to compare this directory with `packages/api`.” The tool accepts `{"compareTo":"packages/api"}`, with the target relative to the repository root. Use `.` for the root. The panel and tool answer show changes in presence and relative order for each agent. A different directory has no DSH observation from the current session. See [directory comparisons](docs/DSH_HOST_TOOL.md#compare-two-directories).
+
+## What Sightline does
 
 1. **Discover** relevant instruction sources.
 2. **Resolve** one effective surface per supported agent.
@@ -100,15 +106,15 @@ Sightline is local-first and read-only, but "local-first" does not mean that eve
 - Sightline itself makes no additional network request to a Sightline-owned service.
 - Sightline does not modify instruction files.
 - The full canonical report is retained as DSH tool metadata for the Web ToolView and replay; it includes workspace identity such as `repositoryRoot` / `cwd`, and the ToolView may display the absolute session `cwd` and full diagnostic messages. Anyone who can view that DSH Web session can see those details, subject to DSH Web access controls.
-- The **model-facing projection** is narrower: it contains source identities, evidence labels, presence states, and diagnostic codes while omitting absolute workspace paths and full diagnostic messages by default.
+- The model-facing projection includes source identities, evidence labels, presence states, per-file selection and byte-coverage details, and diagnostic codes. It omits absolute workspace paths and full diagnostic messages by default.
 - That model-facing projection is handled by the model/provider configured for the current DSH session like other DSH tool output.
 - Sightline does not send instruction file bodies to a Sightline-owned service.
 
-See [`docs/PRODUCT_CONTRACT.md`](docs/PRODUCT_CONTRACT.md) and [`SECURITY.md`](SECURITY.md) for the complete boundary.
+See [`docs/PRODUCT_CONTRACT.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/PRODUCT_CONTRACT.md) and [`SECURITY.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/SECURITY.md) for the complete boundary.
 
 ## Compatibility
 
-v0.1 is verified against:
+The 0.2.0 compatibility baseline is:
 
 - DeepSeek Harness `0.1.1-rc.2`;
 - upstream DSH commit `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`;
@@ -142,23 +148,25 @@ Run the local gate with:
 pnpm run check
 ```
 
+For the opt-in check against three real CLIs, run `pnpm run check:runtime` from the development checkout. See the [fixture and prerequisites](docs/COMPATIBILITY.md#isolated-cli-check).
+
 ## Documentation
 
 | Document | Purpose |
 | --- | --- |
-| [`docs/PRODUCT_CONTRACT.md`](docs/PRODUCT_CONTRACT.md) | v0.1 product, evidence, privacy, and non-goal contract |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | system boundaries and data model |
-| [`docs/DSH_RUNTIME_SEAM.md`](docs/DSH_RUNTIME_SEAM.md) | authoritative DSH provenance seam |
+| [`docs/PRODUCT_CONTRACT.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/PRODUCT_CONTRACT.md) | v0.1 product, evidence, privacy, and non-goal contract |
+| [`docs/ARCHITECTURE.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/ARCHITECTURE.md) | system boundaries and data model |
+| [`docs/DSH_RUNTIME_SEAM.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/DSH_RUNTIME_SEAM.md) | authoritative DSH provenance seam |
 | [`docs/DSH_HOST_TOOL.md`](docs/DSH_HOST_TOOL.md) | live-session ownership and filesystem binding |
 | [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) | resolver/runtime compatibility identities |
 | [`docs/PACKAGING.md`](docs/PACKAGING.md) | npm/bundle packaging and clean-profile validation |
-| [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) | public v0.1 release gates |
+| [`docs/RELEASE_CHECKLIST.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/RELEASE_CHECKLIST.md) | public v0.1 release gates |
 
 ## Contributing
 
-Issues and focused pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md) before making non-trivial changes.
+Issues and focused pull requests are welcome. Read [`CONTRIBUTING.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/CONTRIBUTING.md) and [`AGENTS.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/AGENTS.md) before making non-trivial changes.
 
-Security-sensitive reports should follow [`SECURITY.md`](SECURITY.md).
+Security-sensitive reports should follow [`SECURITY.md`](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/SECURITY.md).
 
 ## License
 

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import type {
   EffectiveInstructionSurface,
   InstructionAdapter,
@@ -75,7 +76,9 @@ export class DshObservedAdapter implements InstructionAdapter {
 
   async resolve(input: ResolveInput): Promise<EffectiveInstructionSurface> {
     try {
+      input.signal?.throwIfAborted()
       const session = await this.#getSession()
+      input.signal?.throwIfAborted()
       if (session === undefined) {
         return unavailableSurface(
           input,
@@ -108,7 +111,8 @@ export class DshObservedAdapter implements InstructionAdapter {
       let sawAuthoritativeSource = false
       let transitionOrder = 0
 
-      for (const event of [...session.events].sort((left, right) => left.seq - right.seq)) {
+      const visibleEvents = session.events.filter(event => visibleSeqs.has(event.seq))
+      for (const event of visibleEvents.sort((left, right) => left.seq - right.seq)) {
         const parsed = parseAgentInstructionSource(event)
         if (parsed.kind === 'none') continue
         if (parsed.kind === 'malformed') {
@@ -121,7 +125,6 @@ export class DshObservedAdapter implements InstructionAdapter {
         }
 
         sawAuthoritativeSource = true
-        if (!visibleSeqs.has(event.seq)) continue
 
         for (const change of parsed.source.changes) {
           if (change.action === 'remove') {
@@ -147,7 +150,7 @@ export class DshObservedAdapter implements InstructionAdapter {
           input,
           this.#resolverVersion,
           'dsh-agent-instructions-provenance-unavailable',
-          'The Session contains no durable typed agent-instructions provenance. Sightline cannot distinguish an empty instruction surface from a composition where the instruction plugin is absent.',
+          'The current Session surface contains no visible typed agent-instructions provenance.',
         )
       }
 
@@ -164,6 +167,7 @@ export class DshObservedAdapter implements InstructionAdapter {
         diagnostics: [],
       }
     } catch (error) {
+      input.signal?.throwIfAborted()
       return unavailableSurface(
         input,
         this.#resolverVersion,
@@ -246,7 +250,8 @@ function parseAgentInstructionSource(
 }
 
 function toInstructionSource(item: ActiveInstruction, order: number): InstructionSource {
-  const displayPath = normalizePathForKey(item.change.path)
+  const displayPath = normalizePathForKey(item.change.path, path.sep).replace(/^\.\//, '')
+  const isGlobal = item.change.scope === 'user-global\u0000AGENTS.md'
   const provenance: Record<string, string | number | boolean> = {
     action: item.change.action,
     instructionScope: item.change.scope,
@@ -257,30 +262,23 @@ function toInstructionSource(item: ActiveInstruction, order: number): Instructio
   if (item.baselineIdentity !== undefined) provenance.baselineIdentity = item.baselineIdentity
 
   return {
-    sourceKey: dshSourceKey(displayPath),
+    sourceKey: isGlobal ? `global:dsh:${displayPath.replace(/^~\//, '')}` : `repo:${displayPath}`,
     displayPath,
-    scope: dshScopeKind(displayPath),
+    scope: isGlobal ? 'user-global' : dshScopeKind(displayPath),
     order,
     ...(item.change.digest === undefined ? {} : { digest: item.change.digest }),
     provenance,
   }
 }
 
-function dshSourceKey(displayPath: string): string {
-  if (displayPath.startsWith('~/')) return `global:dsh:${displayPath.slice(2)}`
-  const repositoryPath = displayPath.replace(/^\.\//, '')
-  return `repo:${repositoryPath}`
-}
-
 function dshScopeKind(displayPath: string): ScopeKind {
-  if (displayPath.startsWith('~/')) return 'user-global'
   const filename = displayPath.split('/').at(-1) ?? displayPath
   if (filename.includes('.local.')) return 'local-overlay'
   return displayPath.includes('/') ? 'nested' : 'repository'
 }
 
 function samePathIdentity(left: string, right: string): boolean {
-  return trimTrailingSlash(normalizePathForKey(left)) === trimTrailingSlash(normalizePathForKey(right))
+  return trimTrailingSlash(normalizePathForKey(left, path.sep)) === trimTrailingSlash(normalizePathForKey(right, path.sep))
 }
 
 function trimTrailingSlash(value: string): string {

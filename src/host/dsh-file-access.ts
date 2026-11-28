@@ -18,6 +18,9 @@ import type {
  */
 export function createDshReadOnlyFileAccess(fileSystem: FileSystem): ReadOnlyFileAccess {
   return {
+    async canonicalPath(absolutePath, containmentRoot, signal) {
+      return fileSystem.processPath(await resolve(fileSystem, absolutePath, signal, containmentRoot))
+    },
     async stat(absolutePath, signal, containmentRoot) {
       const target = await resolve(fileSystem, absolutePath, signal, containmentRoot)
       const info = await fileSystem.stat(target, signal)

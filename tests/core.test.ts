@@ -10,6 +10,7 @@ import {
   CodexAdapter,
   compareInstructionSurfaces,
   normalizePathForKey,
+  nodeReadOnlyFileAccess,
   UnavailableDshAdapter,
 } from '../src/index.js'
 import type { AgentId, EffectiveInstructionSurface, InstructionSource } from '../src/contracts.js'
@@ -52,6 +53,87 @@ test('Codex predicts global, override, nested, and configured fallback sources i
   }
 })
 
+test('Codex spends project bytes only on selected files with nonblank included content', async () => {
+  const fixture = await createFixture('codex-budget')
+  try {
+    const repositoryRoot = path.join(fixture.root, 'repo')
+    const codexHome = path.join(fixture.root, 'home')
+    const cwd = path.join(repositoryRoot, 'pkg', 'api')
+    await put(codexHome, 'AGENTS.override.md', ' \n')
+    await put(codexHome, 'AGENTS.md', 'global')
+    await put(repositoryRoot, 'AGENTS.override.md', '    beyond budget')
+    await put(repositoryRoot, 'AGENTS.md', 'shadowed')
+    await put(repositoryRoot, 'pkg/AGENTS.md', '中')
+    await put(cwd, 'AGENTS.md', 'api')
+
+    const surface = await new CodexAdapter({ codexHome, maxProjectBytes: 4 }).resolve({ repositoryRoot, cwd })
+    assert.deepEqual(surface.sources.map(s => s.sourceKey), [
+      'global:codex:AGENTS.md', 'repo:pkg/AGENTS.md', 'repo:pkg/api/AGENTS.md',
+    ])
+    assert.deepEqual(surface.sources.slice(1).map(s => s.provenance?.bytesIncluded), [3, 1])
+    assert.equal(surface.sources.at(-1)?.provenance?.truncated, true)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('Codex explains existing lower-priority files using metadata alone', async () => {
+  const fixture = await createFixture('codex-shadowed')
+  try {
+    const repositoryRoot = path.join(fixture.root, 'repo')
+    const codexHome = path.join(fixture.root, 'codex')
+    await put(codexHome, 'AGENTS.override.md', 'global winner')
+    await put(codexHome, 'AGENTS.md', 'global loser')
+    await put(repositoryRoot, 'AGENTS.override.md', ' \n')
+    await put(repositoryRoot, 'AGENTS.md', 'project loser')
+    await put(repositoryRoot, 'TEAM.md', 'fallback loser')
+    const reads: string[] = []
+    const adapter = new CodexAdapter({
+      codexHome, fallbackFilenames: ['TEAM.md', 'MISSING.md'],
+      fileAccess: {
+        ...nodeReadOnlyFileAccess,
+        async readText(...args) {
+          reads.push(args[0])
+          return nodeReadOnlyFileAccess.readText(...args)
+        },
+      },
+    })
+    const result = await adapter.resolve({ repositoryRoot, cwd: repositoryRoot })
+    assert.deepEqual(result.sources.map(s => s.sourceKey), ['global:codex:AGENTS.override.md'])
+    assert.deepEqual(result.decisions?.map(d => [d.displayPath, d.reason]), [
+      ['~/.codex/AGENTS.md', { kind: 'shadowed', selectedPath: '~/.codex/AGENTS.override.md' }],
+      ['AGENTS.md', { kind: 'shadowed', selectedPath: 'AGENTS.override.md' }],
+      ['TEAM.md', { kind: 'shadowed', selectedPath: 'AGENTS.override.md' }],
+    ])
+    assert.deepEqual(reads, [path.join(codexHome, 'AGENTS.override.md'), path.join(repositoryRoot, 'AGENTS.override.md')])
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('Codex reports partial coverage only when the included prefix contributes bytes', async () => {
+  const fixture = await createFixture('codex-partial')
+  try {
+    const repositoryRoot = path.join(fixture.root, 'repo')
+    const cwd = path.join(repositoryRoot, 'pkg')
+    await put(repositoryRoot, 'AGENTS.md', '  beyond')
+    await put(cwd, 'AGENTS.md', '中')
+    const resolve = (maxProjectBytes: number) =>
+      new CodexAdapter({ codexHome: fixture.root, maxProjectBytes }).resolve({ repositoryRoot, cwd })
+    const partial = await resolve(2)
+    assert.deepEqual(partial.decisions, [{
+      sourceKey: 'repo:pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md',
+      reason: { kind: 'partial', includedBytes: 2, totalBytes: 3 },
+    }])
+    assert.deepEqual((await resolve(0)).sources, [])
+    const exact = await resolve(11)
+    assert.equal(exact.sources.length, 2)
+    assert.equal(exact.decisions, undefined)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('Codex reports an unavailable surface when cwd escapes the repository root', async () => {
   const fixture = await createFixture('codex-outside')
   try {
@@ -73,6 +155,23 @@ test('Codex reports an unavailable surface when cwd escapes the repository root'
   }
 })
 
+test('Codex ignores fallback entries that address another directory', async () => {
+  const fixture = await createFixture('codex-filenames')
+  try {
+    const cwd = path.join(fixture.root, 'repo')
+    await put(cwd, 'nested/NOTES.md', 'nested')
+    await put(cwd, 'NOTES.md', 'valid')
+    const surface = await new CodexAdapter({
+      codexHome: path.join(fixture.root, 'home'),
+      fallbackFilenames: ['nested/NOTES.md', 'NOTES.md'],
+    }).resolve({ repositoryRoot: cwd, cwd })
+    assert.deepEqual(surface.sources.map(source => source.sourceKey), ['repo:NOTES.md'])
+    assert.equal(surface.diagnostics[0]?.code, 'codex-invalid-fallback-filename')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('Claude predicts user/project memory and always-loaded rules while deferring path rules', async () => {
   const fixture = await createFixture('claude')
   try {
@@ -87,7 +186,7 @@ test('Claude predicts user/project memory and always-loaded rules while deferrin
     await put(
       repositoryRoot,
       '.claude/rules/api.md',
-      '---\npaths:\n  - "packages/api/**"\n---\nValidate API inputs.',
+      '\uFEFF---\r\npaths:\r\n  - "packages/api/**"\r\n---  \r\nValidate API inputs.',
     )
 
     const surface = await new ClaudeCodeAdapter({ claudeHome }).resolve({ repositoryRoot, cwd })
@@ -98,8 +197,8 @@ test('Claude predicts user/project memory and always-loaded rules while deferrin
       [
         'global:claude-code:CLAUDE.md',
         'repo:CLAUDE.md',
-        'repo:packages/CLAUDE.md',
         'repo:.claude/rules/always.md',
+        'repo:packages/CLAUDE.md',
       ],
     )
     assert.equal(
@@ -107,6 +206,83 @@ test('Claude predicts user/project memory and always-loaded rules while deferrin
       false,
     )
     assert.equal(surface.diagnostics[0]?.code, 'claude-path-scoped-rules-deferred')
+    const ruleKey = 'repo:.claude/rules/api.md'
+    const rows = compareInstructionSurfaces({
+      dsh: makeSurface('dsh', 'observed', [source(ruleKey, '.claude/rules/api.md', 0)]),
+      codex: makeSurface('codex', 'predicted', []),
+      'claude-code': surface,
+    })
+    assert.equal(rows.find(row => row.sourceKey === ruleKey)?.byAgent[2]?.presence, 'unknown')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('Claude layers both project locations and local overlays along the cwd chain', async () => {
+  const fixture = await createFixture('claude-layers')
+  try {
+    const repositoryRoot = path.join(fixture.root, 'repo')
+    const adapter = new ClaudeCodeAdapter({ claudeHome: path.join(fixture.root, 'home') })
+    const paths = [
+      'CLAUDE.md', '.claude/CLAUDE.md', '.claude/rules/team.md', 'CLAUDE.local.md',
+      'pkg/.claude/CLAUDE.md', 'pkg/CLAUDE.local.md',
+    ]
+    for (const filename of [...paths, 'sibling/CLAUDE.local.md']) await put(repositoryRoot, filename, filename)
+    const surface = await adapter.resolve({ repositoryRoot, cwd: path.join(repositoryRoot, 'pkg') })
+    assert.equal(surface.evidence, 'predicted')
+    assert.deepEqual(surface.sources.map(s => [s.sourceKey, s.scope, s.order]), paths.map((filename, index) => [
+      'repo:' + filename, ['repository', 'repository', 'rule', 'local-overlay', 'nested', 'local-overlay'][index], index,
+    ]))
+    const insideConfig = await adapter.resolve({ repositoryRoot, cwd: path.join(repositoryRoot, '.claude') })
+    assert.deepEqual(insideConfig.sources.map(s => s.displayPath), paths.slice(0, 4))
+    await put(repositoryRoot, 'other/.claude', 'regular file')
+    await put(repositoryRoot, 'other/CLAUDE.local.md', 'overlay')
+    const other = await adapter.resolve({ repositoryRoot, cwd: path.join(repositoryRoot, 'other') })
+    assert.equal(other.sources.at(-1)?.displayPath, 'other/CLAUDE.local.md')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('Claude loads ancestor rules before each local overlay and defers nested path rules', async () => {
+  const fixture = await createFixture('claude-nested-rules')
+  try {
+    const repositoryRoot = path.join(fixture.root, 'repo')
+    const cwd = path.join(repositoryRoot, 'pkg', 'src')
+    const expected = [
+      '.claude/rules/root.md', 'pkg/.claude/CLAUDE.md', 'pkg/.claude/rules/shared/team.md',
+      'pkg/CLAUDE.local.md', 'pkg/src/.claude/rules/cwd.md', 'pkg/src/CLAUDE.local.md',
+    ]
+    for (const filename of [...expected, 'sibling/.claude/rules/other.md']) {
+      await put(repositoryRoot, filename, filename)
+    }
+    const scoped = 'pkg/.claude/rules/conditional.md'
+    await put(repositoryRoot, scoped, '---\npaths: ["src/**"]\n---\nConditional rule')
+    const surface = await new ClaudeCodeAdapter({ claudeHome: path.join(fixture.root, 'home') })
+      .resolve({ repositoryRoot, cwd })
+    assert.deepEqual(surface.sources.map(s => s.displayPath), expected)
+    assert.deepEqual(surface.uncertainSourceKeys, ['repo:' + scoped])
+    assert.equal(surface.diagnostics[0]?.code, 'claude-path-scoped-rules-deferred')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('Claude skips empty and whitespace-only memory and rules at startup', async () => {
+  const fixture = await createFixture('claude-blank')
+  try {
+    const repositoryRoot = path.join(fixture.root, 'repo')
+    const claudeHome = path.join(fixture.root, 'home')
+    await put(claudeHome, 'CLAUDE.md', '\t\n')
+    await put(repositoryRoot, 'CLAUDE.md', '')
+    await put(repositoryRoot, '.claude/CLAUDE.md', '  ')
+    await put(repositoryRoot, '.claude/rules/blank.md', '\r\n')
+    await put(repositoryRoot, 'pkg/CLAUDE.md', '  Real memory\n')
+    await put(repositoryRoot, 'pkg/CLAUDE.local.md', ' \n')
+    const surface = await new ClaudeCodeAdapter({ claudeHome })
+      .resolve({ repositoryRoot, cwd: path.join(repositoryRoot, 'pkg') })
+    assert.equal(surface.evidence, 'predicted')
+    assert.deepEqual(surface.sources.map(s => [s.displayPath, s.order]), [['pkg/CLAUDE.md', 0]])
   } finally {
     await fixture.cleanup()
   }
@@ -132,6 +308,17 @@ test('comparison preserves unavailable as unknown instead of absence', () => {
       ['claude-code', 'absent'],
     ],
   )
+})
+
+test('comparison sorts by code unit and retains the first occurrence of a source', () => {
+  const rows = compareInstructionSurfaces({
+    dsh: makeSurface('dsh', 'observed', [
+      source('repo:ä', 'ä', 0), source('repo:Z', 'Z', 1), source('repo:ä', 'ä', 2),
+    ]),
+    codex: makeSurface('codex', 'predicted', []),
+    'claude-code': makeSurface('claude-code', 'predicted', []),
+  })
+  assert.deepEqual(rows.map(row => [row.displayPath, row.byAgent[0]?.order]), [['Z', 1], ['ä', 0]])
 })
 
 test('report composes all adapters into one deterministic canonical result', async () => {
@@ -168,6 +355,8 @@ test('report composes all adapters into one deterministic canonical result', asy
 test('path-key normalization is stable for Windows and POSIX spellings', () => {
   assert.equal(normalizePathForKey('packages\\api\\AGENTS.md'), 'packages/api/AGENTS.md')
   assert.equal(normalizePathForKey('packages/api/AGENTS.md'), 'packages/api/AGENTS.md')
+  assert.equal(normalizePathForKey('one\\two/AGENTS.md', '/'), 'one\\two/AGENTS.md')
+  assert.equal(normalizePathForKey('\\\\server\\share', '\\'), '//server/share')
 })
 
 function source(sourceKey: string, displayPath: string, order: number): InstructionSource {

@@ -1,4 +1,22 @@
-# v0.1.0 Release Readiness Checklist
+# Release readiness
+
+## 0.2.0 local acceptance — 2026-11-28
+
+| Item | Evidence |
+| --- | --- |
+| Source | `7d6ae0817d791105f7fc06a82201b089cc942914` on `codex/release-0.2.0`. |
+| Final artifact | `dsh-sightline-0.2.0.tgz`, 35,193 bytes. SHA-256 `d03e9a73c8b81c6aebe211b6be858909ac043e3873922bab763927fa9222650e`. |
+| Reproduction | Two independent Linux builds with stored LF sources, Node 24.20.0, pnpm 11.7.0 and the frozen lockfile produced identical archives. Windows Node 24.19.0 produced the same uncompressed tar. Its gzip OS byte differs. Use the Linux artifact for the recorded digest. |
+| Regression | Typecheck passed on Windows and Ubuntu 24.04 (WSL). Windows passed 36 tests with three POSIX-only skips. Ubuntu passed all 39. |
+| Ubuntu clean profile | Installed the published DSH CLI 0.1.1-rc.2 in an isolated npm prefix and the final tarball in a new profile. With pnpm 11.7.0 the composed config included Sightline and both host and browser exports resolved from the installed package. |
+| Isolated CLI check | Codex 0.150.1 passed seven precedence and byte-budget cases. Claude Code 2.1.291 passed startup ordering and conditional activation checks. Two DSH 0.1.1-rc.2 sessions verified the explanations, a fixture edit and a directory change. |
+| Package and privacy | The clean-profile installation matched all 33 allowlisted tarball files byte for byte. The packed manifest has no install or prepare hook. Dependency audit reported no known vulnerabilities. The license inventory contained MIT and Apache-2.0. Gitleaks found no leaks in the clean source checkout or in the 32 commits reachable at the source revision. |
+| DSH Web | The final Linux tarball was installed in two fresh Windows Web profiles on the npm-installed, hoisted DSH 0.1.1-rc.2 host. Browser tests checked the web-to-api changes, the default collapsed matrix, keyboard interaction, selection and partial-byte details, the deferred rule, the single-directory matrix and both sessions after refresh. Each session called the real tool once and reported zero page errors. The model responder ran on loopback. |
+| Peer diagnostics | Profile-local `pnpm peers check` reported the three declared host peers missing. Profile composition succeeded and Node resolved the runtime dsh-tools module from the tested host installation. See [the installation check](PACKAGING.md#host-peer-dependency-notice). |
+
+This record covers local checks. Hosted CI on the release revision and registry publication are separate launch steps.
+
+## v0.1.0 Release Readiness Checklist
 
 This checklist separates pre-release acceptance from launch execution and post-publication verification. Passing an individual item is evidence for that item only; it is not a certification of the whole project. Sections A-E determine release-candidate readiness; Sections F-H contain optional polish, external launch actions, and post-publication checks.
 
@@ -34,7 +52,7 @@ This checklist separates pre-release acceptance from launch execution and post-p
 ## D. Verification
 
 - [x] TypeScript typecheck exists.
-- [x] Automated suite contains **23** tests after repository-containment hardening. Final PR CI runs `32704836493` and `32704994326` pass Ubuntu and Windows core; the Ubuntu run executes **23 / 23 PASS** with 0 skipped, while Windows passes all applicable tests including the cross-platform directory-link case for junction containment.
+- [x] At release, CI runs `32704836493` and `32704994326` passed Ubuntu and Windows core. Ubuntu passed all **23** tests. Windows passed all applicable tests, including junction containment.
 - [x] Real DSH `ToolRuntime + SessionStore + dsh-fs-local` integration exists.
 - [x] Browser ToolView registration/render smoke exists.
 - [x] Clean-profile CI exists.
@@ -78,11 +96,11 @@ This checklist separates pre-release acceptance from launch execution and post-p
 - [x] Confirm the six stale merged development branches and the merged release-readiness branch are absent before the public visibility change; only `main` remains.
 - [x] Repository is public.
 - [x] Default branch is protected by the active repository ruleset `Protect main`.
-- [ ] Enable private vulnerability reporting.
+- [x] GitHub's private vulnerability reporting API confirmed reporting is enabled on 2026-11-28.
 - [x] Repository discovery topics include `dsh-plugin` and related Agent / DSH topics.
-- [x] Annotated release tag `v0.1.0` exists and identifies the public release.
-- [x] GitHub Release `v0.1.0` is published with release notes, the verified package asset, and `SHA256SUMS.txt`.
-- [ ] Verify all public README links, install commands, license surfaces, and security links after visibility changes.
+- [x] Annotated tag `v0.1.0` points to `336be02131fbb2da8c64439024c0bf392c26f0cf`.
+- [x] [GitHub Release v0.1.0](https://github.com/Charlie-Wang-03/dsh-sightline/releases/tag/v0.1.0) was published with release notes, the verified package asset, and `SHA256SUMS.txt`.
+- [x] Rechecked the relative links in both public READMEs, the MIT license in the npm tarball and the private reporting channel on 2026-11-27. The README installation command succeeded in a clean Web profile. After DSH composed that profile, the installed Host and client exports resolved.
 
 ## Release decision
 
@@ -99,4 +117,4 @@ The release candidate is **NO-GO** while any of the following remain unresolved:
 
 Sections A-E passed before release. The exact verified npm artifact and GitHub Release `v0.1.0` are public, the release asset identity is closed with SHA-256 evidence, the repository is public, discovery metadata is configured, and the default branch is protected. **The v0.1.0 public launch is complete.**
 
-Unchecked items above are retained as explicit follow-up or optional polish rather than rewritten as historical success: private vulnerability reporting still needs direct verification if required, full public-link verification remains a maintenance task, npm Trusted Publishing/provenance is deferred to a future release, and screenshot/social-preview polish is optional.
+Open items cover npm Trusted Publishing and optional screenshot and social-preview work. Public-link verification remains a maintenance task.

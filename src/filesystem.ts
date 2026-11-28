@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { compareText } from './compare-text.js'
 
 export interface FileSnapshot {
   absolutePath: string
@@ -31,6 +32,8 @@ export interface ReadOnlyDirectoryEntry {
  * refuse a target outside that root before reading or listing its contents.
  */
 export interface ReadOnlyFileAccess {
+  /** Resolve a directory alias inside a repository in the provider's filesystem. */
+  canonicalPath?(absolutePath: string, containmentRoot: string, signal?: AbortSignal): Promise<string>
   stat(
     absolutePath: string,
     signal?: AbortSignal,
@@ -49,6 +52,7 @@ export interface ReadOnlyFileAccess {
 }
 
 export const nodeReadOnlyFileAccess: ReadOnlyFileAccess = {
+  canonicalPath: resolveReadPath,
   async stat(absolutePath, signal, containmentRoot) {
     signal?.throwIfAborted()
     try {
@@ -69,7 +73,7 @@ export const nodeReadOnlyFileAccess: ReadOnlyFileAccess = {
   async readText(absolutePath, signal, containmentRoot) {
     signal?.throwIfAborted()
     const resolvedPath = await resolveReadPath(absolutePath, containmentRoot, signal)
-    const content = await readFile(resolvedPath, 'utf8')
+    const content = await readFile(resolvedPath, { encoding: 'utf8', signal })
     signal?.throwIfAborted()
     return content
   },
@@ -92,8 +96,11 @@ export const nodeReadOnlyFileAccess: ReadOnlyFileAccess = {
   },
 }
 
-export function normalizePathForKey(value: string): string {
-  return value.replaceAll('\\', '/').replace(/\/{2,}/g, '/')
+export function normalizePathForKey(value: string, separator: '/' | '\\' = '\\'): string {
+  if (separator === '/') return value
+  const slashes = value.replaceAll('\\', '/')
+  const normalized = slashes.replace(/\/{2,}/g, '/')
+  return slashes.startsWith('//') ? '/' + normalized : normalized
 }
 
 export function isWithinRepository(repositoryRoot: string, target: string): boolean {
@@ -134,11 +141,11 @@ export function repositorySourceKey(repositoryRoot: string, absolutePath: string
     throw new Error('repository source must be inside repositoryRoot')
   }
 
-  return `repo:${normalizePathForKey(path.relative(root, target))}`
+  return `repo:${normalizePathForKey(path.relative(root, target), path.sep)}`
 }
 
 export function repositoryDisplayPath(repositoryRoot: string, absolutePath: string): string {
-  return normalizePathForKey(path.relative(path.resolve(repositoryRoot), path.resolve(absolutePath)))
+  return normalizePathForKey(path.relative(repositoryRoot, absolutePath), path.sep)
 }
 
 export async function readFileSnapshot(
@@ -192,7 +199,7 @@ export async function listMarkdownFilesRecursively(
   if (entries === undefined) return []
 
   const files: string[] = []
-  for (const entry of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of [...entries].sort((a, b) => compareText(a.name, b.name))) {
     signal?.throwIfAborted()
     const absolutePath = path.join(directory, entry.name)
     if (entry.type === 'directory') {

@@ -4,7 +4,7 @@ Authority rechecked on 2026-08-24 against DeepSeek Harness `0.1.1-rc.2` at `b150
 
 ## Runtime ownership
 
-Sightline registers one argument-free DSH tool named `sightline` through the public `ctx.tools` registry.
+Sightline registers one DSH tool named `sightline` through the public `ctx.tools` registry. Calling it with `{}` returns the current directory's report.
 
 The tool does not search the global agent registry and does not rely on ambient initiator state. DSH already supplies the calling agent on `ToolRunContext.agent`, so the observed column is bound directly to:
 
@@ -48,6 +48,30 @@ For the repository root, Sightline follows the current DSH-style default root-ma
 3. if no marker exists, use `cwd` itself.
 
 The walk probes only the configured root marker through the same filesystem capability. It does not crawl neighboring files.
+
+## Codex prediction settings
+
+Set these optional values in the existing Sightline entry's Cordis `config` block. For example, a repository with a custom fallback file and an 8 KiB project budget would use:
+
+```yaml
+- id: sightline
+  name: dsh-sightline
+  config:
+    codexFallbackFilenames: [GUIDANCE.md, TEAM.md]
+    codexMaxProjectBytes: 8192
+```
+
+The adapter checks fallback names in list order after `AGENTS.override.md` and `AGENTS.md`. The budget counts project bytes across directories and accepts zero to disable project instructions. The defaults are an empty fallback list and 32768 bytes.
+
+## Compare two directories
+
+Call `sightline` with `{"compareTo":"packages/api"}` to compare the current session directory to that directory. The path starts at the repository root, including when the session is already in a subdirectory. Use `{"compareTo":"."}` to compare back to the root. Targets must exist in the same repository. The built-in filesystem bindings resolve directory aliases before checking repository boundaries.
+
+The Web panel shows the per-agent changes first. Expand **Current directory matrix** for file load states, relative order differences and diagnostics in the starting directory. A single-directory query shows the matrix directly. The model-facing Markdown presents the matrix followed by the comparison.
+
+Added and removed refer to presence in the effective view. A conditional rule can instead move between absent and unknown. Only a reversal among shared sources changes their relative order. Each agent has an evidence label for each directory. A different target directory has no DSH observation in this single-session call, so its DSH change is unknown.
+
+Library callers holding two canonical reports from the same repository can call `compareDirectoryReports(before, after)` directly. This also supports two observed DSH views when the reports were each captured from their own directory's session. The helper reads neither sessions nor files.
 
 ## Three evidence paths
 
@@ -98,7 +122,7 @@ The test therefore exercises real Cordis plugin mounting, real DSH tool registra
 
 The repository additionally keeps a compile-time compatibility gate against the published DSH Session type.
 
-This milestone proves host/tool wiring and filesystem-capability alignment. It does **not** yet prove clean-profile bundle installation, Loader composition from an installed bundle, or the Web panel; those remain later acceptance steps.
+Clean-profile CI separately installs the packed bundle, checks its composed configuration and resolves both exports. The client test renders replayed metadata, and the [release checklist](https://github.com/Charlie-Wang-03/dsh-sightline/blob/main/docs/RELEASE_CHECKLIST.md) records the v0.1.0 DSH Web smoke.
 
 ## Fail-closed behavior
 

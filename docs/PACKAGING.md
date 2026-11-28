@@ -1,6 +1,6 @@
 # Packaging and public distribution
 
-Sightline v0.1 follows the DeepSeek Harness bundle contract verified against `dsh@0.1.1-rc.2` / upstream `b150a551`.
+Sightline 0.2.0 uses the DeepSeek Harness bundle contract verified against `dsh@0.1.1-rc.2` / upstream `b150a551`.
 
 ## Package surfaces
 
@@ -15,29 +15,30 @@ The Web view consumes the tool result's replayable `presentationMeta`. Sightline
 
 ## Primary public installation path
 
-The intended v0.1 public distribution channel is a **prebuilt npm package**:
+Once 0.2.0 is available on npm, install its prebuilt package:
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.1.0
+dsh plugin --profile web add dsh-sightline@0.2.0
 ```
 
 This avoids asking normal users to approve Sightline's own build script at install time. The npm package must contain already-built Host artifacts, the browser client bundle, the DSH bundle patch, both README entry points, packaging notes, and MIT license.
 
-The package name and first npm publication remain release gates until they are verified against the live npm registry and the maintainer account.
+The first npm release shipped on 2026-08-24 with both README files. CI checks for both entries in the tarball.
 
 ## Local validation
 
 Install dependencies, build, and test the source checkout:
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-Create the exact distributable tarball:
+For a release build, start with a fresh checkout of the release commit using Git's stored line endings (`git clone -c core.autocrlf=false`), the pinned pnpm version and the frozen lockfile. Keep generated archives in the ignored `.artifacts` directory:
 
 ```sh
-pnpm pack
+mkdir .artifacts
+pnpm pack --pack-destination .artifacts
 ```
 
 Inspect the tarball before publication. The intended package surface is deliberately small:
@@ -50,6 +51,8 @@ README.zh-CN.md
 client.js
 cordis.patch.yml
 docs/PACKAGING.md
+docs/DSH_HOST_TOOL.md
+docs/COMPATIBILITY.md
 dist/src/**
 ```
 
@@ -60,13 +63,19 @@ dist/src/**
 For a locally built tarball:
 
 ```sh
-dsh plugin --profile sightline add ./dsh-sightline-0.1.0.tgz
-dsh --profile sightline --dump-config
+dsh plugin --profile web add ./dsh-sightline-0.2.0.tgz
+dsh --profile web --dump-config
 ```
 
-The resulting profile should list `dsh-sightline` after the base bundle and the dumped configuration should contain the `sightline` plugin row.
+Run these commands with `DSH_HOME` pointing to a fresh directory for an isolated check. The resulting profile should list `dsh-sightline` after the base and Web bundles and the dumped configuration should contain the `sightline` plugin row. Use an npm-installed DSH CLI or a hoisted installation for this check. With DSH 0.1.1-rc.2 on Windows, a pnpm dlx installation also failed to start an empty Web profile because the loader could not resolve its host dependencies.
 
 Repository CI performs the same conceptual flow in an isolated `DSH_HOME`, then resolves both `dsh-sightline` and `dsh-sightline/client` from the installed profile. Development-checkout imports are not accepted as a substitute for this clean-profile gate.
+
+### Host peer dependency notice
+
+The DSH `0.1.1-rc.2` Web profile disables automatic peer installation. Its package manager can report three missing peers when adding Sightline: `@deepseek-ai/cordis@4.0.1`, `@deepseek-ai/dsh-fs@0.1.1-rc.2` and `@deepseek-ai/dsh-tools@0.1.1-rc.2`. Sightline imports types from Cordis and dsh-fs. Its tool uses the host's dsh-tools module at runtime.
+
+On the tested npm-installed, hoisted host, profile composition resolved the runtime module from the host installation. To check your installation, run `dsh --profile web --dump-config`, confirm the `sightline` row, then run `dsh web` and ask it to compare two directories with Sightline. A rendered report confirms that the tool and panel loaded. If the host reports a module-resolution error, check the DSH version and installation layout first.
 
 ## Git installs and build permission
 

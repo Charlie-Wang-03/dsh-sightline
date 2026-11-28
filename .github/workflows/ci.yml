@@ -82,6 +82,7 @@ jobs:
           grep -q '^package/package.json$' "$RUNNER_TEMP/sightline-package-files.txt"
           grep -q '^package/LICENSE$' "$RUNNER_TEMP/sightline-package-files.txt"
           grep -q '^package/README.md$' "$RUNNER_TEMP/sightline-package-files.txt"
+          grep -Fxq 'package/README.zh-CN.md' "$RUNNER_TEMP/sightline-package-files.txt"
           grep -q '^package/client.js$' "$RUNNER_TEMP/sightline-package-files.txt"
           grep -q '^package/cordis.patch.yml$' "$RUNNER_TEMP/sightline-package-files.txt"
           grep -q '^package/docs/PACKAGING.md$' "$RUNNER_TEMP/sightline-package-files.txt"
