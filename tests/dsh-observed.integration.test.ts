@@ -7,6 +7,39 @@ import type { DshSessionEventView, DshSessionView } from '../src/index.js'
 const CWD = '/workspace/repo/packages/api'
 const REPOSITORY_ROOT = '/workspace/repo'
 
+test('current host reads the owning session once and distinguishes shared home from a project directory', async () => {
+  const ids: string[] = []
+  const adapter = new DshObservedAdapter({
+    getSession: () => ({ id: 'live', header: { cwd: CWD } }),
+    readSurface: async id => {
+      ids.push(id)
+      return { session: { id, cwd: CWD }, events: [userMessageEvent(4, { changes: [
+        { action: 'set', scope: 'agents-global\u0000AGENTS.md', path: '$AGENTS_HOME/AGENTS.md' },
+        { action: 'set', scope: './agents-global\u0000AGENTS.md', path: 'agents-global/AGENTS.md' },
+      ] })] }
+    },
+  })
+  const current = await adapter.resolve({ repositoryRoot: REPOSITORY_ROOT, cwd: CWD })
+  assert.equal(current.evidence, 'observed')
+  assert.deepEqual(current.sources.map(source => source.scope), ['user-global', 'nested'])
+  const other = await adapter.resolve({ repositoryRoot: REPOSITORY_ROOT, cwd: REPOSITORY_ROOT })
+  assert.equal(other.evidence, 'unavailable')
+  assert.deepEqual(ids, ['live'])
+})
+
+test('missing query service or mismatched snapshot cannot establish observed provenance', async () => {
+  const getSession = () => ({ id: 'live', header: { cwd: CWD } })
+  for (const adapter of [
+    new DshObservedAdapter({ getSession }),
+    new DshObservedAdapter({ getSession, readSurface: async () => ({
+      session: { id: 'other', cwd: CWD }, events: [userMessageEvent(1, { changes: [] })],
+    }) }),
+  ]) {
+    const result = await adapter.resolve({ repositoryRoot: REPOSITORY_ROOT, cwd: CWD })
+    assert.equal(result.evidence, 'unavailable')
+  }
+})
+
 test('DSH observed adapter folds visible typed agent-instructions transitions', async () => {
   const session = dshSession([
     userMessageEvent(1, {

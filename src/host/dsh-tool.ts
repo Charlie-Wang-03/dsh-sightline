@@ -1,10 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import path from 'node:path'
 
 import { ClaudeCodeAdapter } from '../adapters/claude-code.js'
 import { CodexAdapter } from '../adapters/codex.js'
 import { DshObservedAdapter } from '../adapters/dsh.js'
+import type { DshObservedAdapterOptions } from '../adapters/dsh.js'
 import { AGENT_ORDER } from '../compare.js'
 import { compareDirectoryReports } from '../compare-directories.js'
 import type { AgentPresence, SightlineReport } from '../contracts.js'
@@ -30,23 +31,31 @@ const INCOMPATIBLE_OUTPUT_MESSAGE =
 
 /** Register the model-facing Sightline surface in DSH. */
 export function apply(ctx: Context, options: SightlineToolOptions = {}): void {
-  ctx.tools.register(createSightlineTool(options, createDshReadOnlyFileAccess(ctx.fs)))
+  ctx.tools.register(createSightlineTool(options, createDshReadOnlyFileAccess(ctx.fs), async id => {
+    const query: { readSurface: NonNullable<DshObservedAdapterOptions['readSurface']> } | undefined = ctx.get('sessionQuery')
+    if (!query) throw new Error('The DSH sessionQuery service is unavailable.')
+    return query.readSurface(id)
+  }))
 }
 
 /** Exported for focused host integration tests and standalone embedding. */
 export function createSightlineTool(
   options: SightlineToolOptions = {},
   fileAccess: ReadOnlyFileAccess = nodeReadOnlyFileAccess,
-) {
-  return defineTool({
+  readSurface?: DshObservedAdapterOptions['readSurface'],
+): ToolDefinition {
+  return {
     name: 'sightline',
     description:
       'Compare the effective workspace instruction surfaces of DeepSeek Harness, Codex, and Claude Code for this live session.',
     parameters: {
-      compareTo: { type: 'string', description: 'Optional directory relative to the repository root (use "." for root). Compare the current session directory to it.' },
+      type: 'object',
+      properties: {
+        compareTo: { type: 'string', description: 'Optional directory relative to the repository root (use "." for root). Compare the current session directory to it.' },
+      },
     },
     output: {
-      schema: { type: 'json' },
+      schema: {},
       render: (_args, value) => [
         {
           type: 'text',
@@ -58,9 +67,11 @@ export function createSightlineTool(
       // reparsing the lossy model-facing Markdown projection.
       presentationMeta: (_args, value) => value,
     },
-    isConcurrencySafe: () => true,
+    isConcurrencySafe: validToolArgs,
     async execute(args, exec) {
       exec.signal.throwIfAborted()
+
+      if (!validToolArgs(args)) throw new Error('Sightline expects an object with an optional compareTo string.')
 
       if (exec.agent === undefined) {
         throw new Error('Sightline requires an agent-owned DSH tool execution.')
@@ -83,7 +94,7 @@ export function createSightlineTool(
         args.compareTo, repositoryRoot, options.projectRootMarkers ?? DEFAULT_PROJECT_ROOT_MARKERS, fileAccess, exec.signal,
       )
       const adapters = [
-        new DshObservedAdapter({ getSession: () => exec.agent?.session }),
+        new DshObservedAdapter({ getSession: () => exec.agent?.session, ...(readSurface && { readSurface }) }),
         new CodexAdapter({
           ...(options.codexHome === undefined ? {} : { codexHome: options.codexHome }),
           ...(options.codexFallbackFilenames === undefined ? {} : { fallbackFilenames: options.codexFallbackFilenames }),
@@ -105,7 +116,11 @@ export function createSightlineTool(
 
       return JSON.parse(JSON.stringify(report))
     },
-  })
+  }
+}
+
+function validToolArgs(args: unknown): args is { compareTo?: string } {
+  return isRecord(args) && (args.compareTo === undefined || typeof args.compareTo === 'string')
 }
 
 async function comparisonTarget(

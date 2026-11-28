@@ -53,9 +53,11 @@ Important limitation:
 
 ## DeepSeek Harness
 
-Compatibility identity: `dsh-session-agent-instructions@0.1.1-rc.2/b150a551`.
+Compatibility identity: `dsh-session-agent-instructions@0.1.1-rc.2+0.2.2-rc.5`.
 
-Authority rechecked on 2026-08-24 against upstream commit `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`:
+On DSH `0.2.2-rc.5`, Sightline reads the public `ctx.sessionQuery.readSurface(session.id)` snapshot. The snapshot must match both the live session ID and its working directory. A missing service or unreadable snapshot leaves DSH evidence unavailable. Shared agents-home instructions and DSH-home instructions both use the user-global namespace.
+
+Legacy session API verified on 2026-08-24 against upstream commit `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`:
 
 - the public `Agent` handle exposes its live `session`;
 - the Session log is the append-only source of truth;

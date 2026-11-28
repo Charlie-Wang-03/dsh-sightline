@@ -1,6 +1,8 @@
 # DSH host/tool integration
 
-Authority rechecked on 2026-08-24 against DeepSeek Harness `0.1.1-rc.2` at `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`.
+On DSH `0.2.2-rc.5`, the tool reads visible events from the public session-query service. A directory comparison queries only the owning session.
+
+Legacy API rechecked on 2026-08-24 against DeepSeek Harness `0.1.1-rc.2` at `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`.
 
 ## Runtime ownership
 

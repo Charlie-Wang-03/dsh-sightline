@@ -1,6 +1,6 @@
 # Packaging and public distribution
 
-Sightline 0.2.0 uses the DeepSeek Harness bundle contract verified against `dsh@0.1.1-rc.2` / upstream `b150a551`.
+Sightline 0.2.1 targets DSH `0.1.1-rc.2` and `0.2.2-rc.5`. The latter requires Node 24.9 or newer. The manifest lists both exact host versions and their matching Cordis and DSH peer versions.
 
 ## Package surfaces
 
@@ -15,10 +15,10 @@ The Web view consumes the tool result's replayable `presentationMeta`. Sightline
 
 ## Primary public installation path
 
-Once 0.2.0 is available on npm, install its prebuilt package:
+Once 0.2.1 is available on npm, install its prebuilt package:
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.2.0
+dsh plugin --profile web add dsh-sightline@0.2.1
 ```
 
 This avoids asking normal users to approve Sightline's own build script at install time. The npm package must contain already-built Host artifacts, the browser client bundle, the DSH bundle patch, both README entry points, packaging notes, and MIT license.
@@ -63,7 +63,7 @@ dist/src/**
 For a locally built tarball:
 
 ```sh
-dsh plugin --profile web add ./dsh-sightline-0.2.0.tgz
+dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz
 dsh --profile web --dump-config
 ```
 
@@ -73,9 +73,9 @@ Repository CI performs the same conceptual flow in an isolated `DSH_HOME`, then 
 
 ### Host peer dependency notice
 
-The DSH `0.1.1-rc.2` Web profile disables automatic peer installation. Its package manager can report three missing peers when adding Sightline: `@deepseek-ai/cordis@4.0.1`, `@deepseek-ai/dsh-fs@0.1.1-rc.2` and `@deepseek-ai/dsh-tools@0.1.1-rc.2`. Sightline imports types from Cordis and dsh-fs. Its tool uses the host's dsh-tools module at runtime.
+Both tested Web profiles can report missing peers while installing a local tarball. The peer declarations describe the Cordis, filesystem and tools APIs Sightline supports. These imports are type-only. At runtime Sightline uses the services supplied by the active host and registers a tool definition directly.
 
-On the tested npm-installed, hoisted host, profile composition resolved the runtime module from the host installation. To check your installation, run `dsh --profile web --dump-config`, confirm the `sightline` row, then run `dsh web` and ask it to compare two directories with Sightline. A rendered report confirms that the tool and panel loaded. If the host reports a module-resolution error, check the DSH version and installation layout first.
+To check your installation, run `dsh --profile web --dump-config`, confirm the `sightline` row, then run `dsh web` and ask it to compare two directories with Sightline. A rendered report confirms that the tool and panel loaded. A host compatibility rejection is a separate installation failure. Check the reported DSH version against the supported versions above.
 
 ## Git installs and build permission
 

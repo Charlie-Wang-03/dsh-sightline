@@ -47,13 +47,13 @@ Sightline never presents a prediction as observed runtime fact.
 
 ## Install
 
-Once 0.2.0 is available on npm, install it in the DSH Web profile:
+Once 0.2.1 is available on npm, install it in the DSH Web profile:
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.2.0
+dsh plugin --profile web add dsh-sightline@0.2.1
 ```
 
-To test a local build before publication, run `dsh plugin --profile web add ./dsh-sightline-0.2.0.tgz` from the tarball directory. On DSH `0.1.1-rc.2`, pnpm can report missing host peers in the profile even when the plugin loads. See the [installation check](docs/PACKAGING.md#host-peer-dependency-notice).
+To test a local build before publication, run `dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz` from the tarball directory. On DSH `0.1.1-rc.2`, pnpm can report missing host peers in the profile even when the plugin loads. See the [installation check](docs/PACKAGING.md#host-peer-dependency-notice).
 
 ## Use
 
@@ -71,7 +71,9 @@ Use sightline and tell me where the DSH, Codex, and Claude instruction views div
 
 Sightline resolves all three views against the same live Session `cwd` and repository root.
 
-With 0.2.0 installed, ask “Use Sightline to compare this directory with `packages/api`.” The tool accepts `{"compareTo":"packages/api"}`, with the target relative to the repository root. Use `.` for the root. The panel and tool answer show changes in presence and relative order for each agent. A different directory has no DSH observation from the current session. See [directory comparisons](docs/DSH_HOST_TOOL.md#compare-two-directories).
+In DSH Web `0.2.2-rc.5`, expand the completed turn's **Completed in …** row, then **Called tools** to open the Sightline panel. The same controls show the saved report after a refresh.
+
+With Sightline installed, ask “Use Sightline to compare this directory with `packages/api`.” The tool accepts `{"compareTo":"packages/api"}`, with the target relative to the repository root. Use `.` for the root. The panel and tool answer show changes in presence and relative order for each agent. A different directory has no DSH observation from the current session. See [directory comparisons](docs/DSH_HOST_TOOL.md#compare-two-directories).
 
 ## What Sightline does
 
@@ -114,11 +116,11 @@ See [`docs/PRODUCT_CONTRACT.md`](https://github.com/Charlie-Wang-03/dsh-sightlin
 
 ## Compatibility
 
-The 0.2.0 compatibility baseline is:
+Sightline 0.2.1 supports these host versions.
 
 - DeepSeek Harness `0.1.1-rc.2`;
-- upstream DSH commit `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`;
-- Node `^22.19.0 || >=24.0.0`;
+- DeepSeek Harness `0.2.2-rc.5` with Node `>=24.9.0`;
+- Node `^22.19.0 || >=24.0.0` for the older host;
 - pnpm `11.7.0`.
 
 DSH is a developer preview. Sightline therefore makes a tested-version claim rather than promising broad compatibility with unverified DSH releases.
