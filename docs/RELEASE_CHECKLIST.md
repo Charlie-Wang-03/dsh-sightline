@@ -78,7 +78,7 @@ This checklist separates pre-release acceptance from launch execution and post-p
 - [x] English README rewritten around product value, proof, quick start, trust boundary, compatibility, and verification.
 - [x] Simplified Chinese README added as a first-class entry path.
 - [ ] Add one real, publication-safe Sightline ToolView screenshot to the README if it materially improves the launch page.
-- [x] The public repository has a description and discovery topics.
+- [x] GitHub repository Description and discovery Topics are configured on the public repository.
 - [ ] Configure a social preview image if one is available and publication-safe.
 
 ## G. Launch execution — npm publishing
@@ -94,12 +94,12 @@ This checklist separates pre-release acceptance from launch execution and post-p
 
 - [x] PR #7 merged after automated and manual gates passed; merge commit `5cd815513669b8054fad6f995794735ca287269f`.
 - [x] Confirm the six stale merged development branches and the merged release-readiness branch are absent before the public visibility change; only `main` remains.
-- [x] The repository is public.
-- [x] GitHub reports protection enabled on `main`.
-- [x] Private vulnerability reporting is enabled.
-- [x] The repository topics include `dsh-plugin`.
+- [x] Repository is public.
+- [x] Default branch is protected by the active repository ruleset `Protect main`.
+- [x] GitHub's private vulnerability reporting API confirmed reporting is enabled on 2026-11-28.
+- [x] Repository discovery topics include `dsh-plugin` and related Agent / DSH topics.
 - [x] Annotated tag `v0.1.0` points to `336be02131fbb2da8c64439024c0bf392c26f0cf`.
-- [x] [GitHub Release v0.1.0](https://github.com/Charlie-Wang-03/dsh-sightline/releases/tag/v0.1.0) was published on 2026-08-27.
+- [x] [GitHub Release v0.1.0](https://github.com/Charlie-Wang-03/dsh-sightline/releases/tag/v0.1.0) was published with release notes, the verified package asset, and `SHA256SUMS.txt`.
 - [x] Rechecked the relative links in both public READMEs, the MIT license in the npm tarball and the private reporting channel on 2026-11-27. The README installation command succeeded in a clean Web profile. After DSH composed that profile, the installed Host and client exports resolved.
 
 ## Release decision
@@ -115,4 +115,6 @@ The release candidate is **NO-GO** while any of the following remain unresolved:
 - final release candidate CI or smoke failing;
 - live npm package-name lookup reports a conflict.
 
-v0.1.0 shipped on npm and GitHub. Repository visibility, release metadata, topics, default-branch protection and private vulnerability reporting were rechecked on 2026-11-27. Open checklist items track follow-up verification and optional work.
+Sections A-E passed before release. The exact verified npm artifact and GitHub Release `v0.1.0` are public, the release asset identity is closed with SHA-256 evidence, the repository is public, discovery metadata is configured, and the default branch is protected. **The v0.1.0 public launch is complete.**
+
+Open items cover npm Trusted Publishing and optional screenshot and social-preview work. Public-link verification remains a maintenance task.
