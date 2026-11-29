@@ -33,9 +33,14 @@ test('package exposes the supported DSH bundle and web client surfaces', async (
 
   for (const filename of ['README.md', 'README.zh-CN.md']) {
     const readme = await readFile(path.resolve(filename), 'utf8')
-    const commands = [...readme.matchAll(/dsh plugin --profile web add ([^\s`]+)/g)].map(match => match[1])
-    assert.equal(commands[0], `dsh-sightline@${packageJson.version}`, `${filename} should lead with the versioned npm install`)
-    assert.ok(commands.includes(`./dsh-sightline-${packageJson.version}.tgz`), `${filename} should cover local verification`)
+    const tarball = `dsh-sightline-${packageJson.version}.tgz`
+    const assets = `https://github.com/Charlie-Wang-03/dsh-sightline/releases/download/v${packageJson.version}`
+    const install = readme.match(/dsh plugin --profile web add ([^\s`]+)/)
+    assert.equal(install?.[1], `./${tarball}`, `${filename} should lead with the release tarball`)
+    const beforeInstall = readme.slice(0, install?.index)
+    for (const asset of [tarball, 'SHA256SUMS']) {
+      assert.ok(beforeInstall.includes(`(${assets}/${asset})`), `${filename} should link to ${asset} before installation`)
+    }
   }
   assert.notEqual(packageJson.private, true)
   assert.equal(packageJson.license, 'MIT')
