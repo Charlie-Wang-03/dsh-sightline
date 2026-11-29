@@ -63,8 +63,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.19.0
-      - name: Configure isolated DSH home
-        run: echo "DSH_HOME=$RUNNER_TEMP/dsh-sightline-home" >> "$GITHUB_ENV"
       - name: Enable pinned pnpm
         run: |
           corepack enable
@@ -92,15 +90,16 @@ jobs:
             grep -E '^package/(tests/|\.github/|node_modules/|\.env($|\.)|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)' "$RUNNER_TEMP/sightline-package-files.txt"
             exit 1
           fi
-      - name: Install DeepSeek Harness CLI
-        run: npm install --global @deepseek-ai/dsh@0.1.1-rc.2
-      - name: Install Sightline into a clean profile
+      - name: Verify packed plugin on both supported Web hosts
         run: |
           TARBALL="$(find "$GITHUB_WORKSPACE/.artifacts" -name 'dsh-sightline-*.tgz' -print -quit)"
           test -n "$TARBALL"
-          dsh plugin --profile sightline-smoke add "$TARBALL"
-      - name: Verify composed layer and installed exports
-        run: |
-          dsh --profile sightline-smoke --dump-config > "$RUNNER_TEMP/sightline-config.yml"
-          grep -q "dsh-sightline" "$RUNNER_TEMP/sightline-config.yml"
-          node scripts/verify-installed-profile.mjs "$DSH_HOME/profiles/sightline-smoke"
+          for version in 0.1.1-rc.2 0.2.2-rc.5; do
+            prefix="$RUNNER_TEMP/host-$version"
+            export DSH_HOME="$RUNNER_TEMP/profile-$version"
+            npm install --global --prefix "$prefix" "@deepseek-ai/dsh@$version"
+            "$prefix/bin/dsh" plugin --profile web add "$TARBALL"
+            "$prefix/bin/dsh" --profile web --dump-config > "$RUNNER_TEMP/config-$version.yml"
+            grep -q "dsh-sightline" "$RUNNER_TEMP/config-$version.yml"
+            node scripts/verify-installed-profile.mjs "$DSH_HOME/profiles/web"
+          done

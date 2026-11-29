@@ -31,8 +31,14 @@ export interface DshSessionEventView {
   readonly data?: unknown
 }
 
+type SessionHandle = DshSessionView | { readonly id: string; readonly header: { readonly cwd?: string } }
+
 export interface DshObservedAdapterOptions {
-  getSession: () => DshSessionView | undefined | Promise<DshSessionView | undefined>
+  getSession: () => SessionHandle | undefined | Promise<SessionHandle | undefined>
+  readSurface?: (id: string) => Promise<{
+    session: { id: string; cwd?: string }
+    events: readonly DshSessionEventView[]
+  }>
   resolverVersion?: string
 }
 
@@ -66,12 +72,14 @@ export class DshObservedAdapter implements InstructionAdapter {
   readonly agent = 'dsh' as const
 
   readonly #getSession: DshObservedAdapterOptions['getSession']
+  readonly #readSurface: DshObservedAdapterOptions['readSurface']
   readonly #resolverVersion: string
 
   constructor(options: DshObservedAdapterOptions) {
     this.#getSession = options.getSession
+    this.#readSurface = options.readSurface
     this.#resolverVersion =
-      options.resolverVersion ?? 'dsh-session-agent-instructions@0.1.1-rc.2/b150a551'
+      options.resolverVersion ?? 'dsh-session-agent-instructions@0.1.1-rc.2+0.2.2-rc.5'
   }
 
   async resolve(input: ResolveInput): Promise<EffectiveInstructionSurface> {
@@ -106,12 +114,27 @@ export class DshObservedAdapter implements InstructionAdapter {
         )
       }
 
-      const visibleSeqs = new Set(session.surface.nodes)
+      let visibleEvents: DshSessionEventView[]
+      if ('events' in session) {
+        const visibleSeqs = new Set(session.surface.nodes)
+        visibleEvents = session.events.filter(event => visibleSeqs.has(event.seq))
+      } else {
+        if (!this.#readSurface) {
+          return unavailableSurface(input, this.#resolverVersion, 'dsh-session-query-unavailable',
+            'The host has no active sessionQuery service to read the visible instruction provenance.')
+        }
+        const snapshot = await this.#readSurface(session.id)
+        input.signal?.throwIfAborted()
+        if (snapshot.session.id !== session.id || !snapshot.session.cwd || !samePathIdentity(snapshot.session.cwd, input.cwd)) {
+          return unavailableSurface(input, this.#resolverVersion, 'dsh-session-snapshot-mismatch',
+            'The visible surface snapshot does not match the owning session and workspace.')
+        }
+        visibleEvents = [...snapshot.events]
+      }
       const active = new Map<string, ActiveInstruction>()
       let sawAuthoritativeSource = false
       let transitionOrder = 0
 
-      const visibleEvents = session.events.filter(event => visibleSeqs.has(event.seq))
       for (const event of visibleEvents.sort((left, right) => left.seq - right.seq)) {
         const parsed = parseAgentInstructionSource(event)
         if (parsed.kind === 'none') continue
@@ -251,7 +274,7 @@ function parseAgentInstructionSource(
 
 function toInstructionSource(item: ActiveInstruction, order: number): InstructionSource {
   const displayPath = normalizePathForKey(item.change.path, path.sep).replace(/^\.\//, '')
-  const isGlobal = item.change.scope === 'user-global\u0000AGENTS.md'
+  const isGlobal = item.change.scope === 'user-global\u0000AGENTS.md' || item.change.scope === 'agents-global\u0000AGENTS.md'
   const provenance: Record<string, string | number | boolean> = {
     action: item.change.action,
     instructionScope: item.change.scope,

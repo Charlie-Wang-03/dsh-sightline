@@ -57,13 +57,13 @@ Sightline 不会把预测结果包装成运行时观测事实。
 
 ## 安装
 
-0.2.0 在 npm 上架后，用以下命令安装到 DSH Web 配置。
+0.2.1 在 npm 上架后，用以下命令安装到 DSH Web 配置。
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.2.0
+dsh plugin --profile web add dsh-sightline@0.2.1
 ```
 
-发布前验证本地包时，在压缩包所在目录运行 `dsh plugin --profile web add ./dsh-sightline-0.2.0.tgz`。使用 DSH `0.1.1-rc.2` 时，即使插件能正常加载，pnpm 也可能提示当前配置缺少宿主的 peer 依赖。验证方法见[安装检查](docs/PACKAGING.md#host-peer-dependency-notice)。
+发布前验证本地包时，在压缩包所在目录运行 `dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz`。使用 DSH `0.1.1-rc.2` 时，即使插件能正常加载，pnpm 也可能提示当前配置缺少宿主的 peer 依赖。验证方法见[安装检查](docs/PACKAGING.md#host-peer-dependency-notice)。
 
 ## 使用
 
@@ -81,7 +81,9 @@ Use sightline and tell me where the DSH, Codex, and Claude instruction views div
 
 Sightline 会基于同一个实时 Session `cwd` 与同一个仓库根目录解析三列结果。
 
-安装 0.2.0 后，可以问「用 Sightline 比较当前目录和仓库里的 `packages/api`」。工具参数为 `{"compareTo":"packages/api"}`，也可以用 `.` 指定仓库根目录。面板和工具回答都会列出各 Agent 的来源增减和共同来源的相对顺序变化。DSH 的观测绑定当前会话，另一个目录显示 `Unavailable`。[目录比较说明](docs/DSH_HOST_TOOL.md#compare-two-directories)
+使用 DSH Web `0.2.2-rc.5` 时，在聊天中展开本轮的耗时摘要（英文界面显示 **Completed in …**），再展开 **Called tools**，即可看到 Sightline 面板。刷新页面后也可以从这里查看已保存的报告。
+
+安装 Sightline 后，可以问「用 Sightline 比较当前目录和仓库里的 `packages/api`」。工具参数为 `{"compareTo":"packages/api"}`，也可以用 `.` 指定仓库根目录。面板和工具回答都会列出各 Agent 的来源增减和共同来源的相对顺序变化。DSH 的观测绑定当前会话，另一个目录显示 `Unavailable`。[目录比较说明](docs/DSH_HOST_TOOL.md#compare-two-directories)
 
 ## Sightline 的功能
 
@@ -131,11 +133,11 @@ Sightline 是 local-first、read-only 工具，但 **local-first 并不意味着
 
 ## 兼容性
 
-0.2.0 的兼容性验证基线如下。
+Sightline 0.2.1 支持以下宿主版本。
 
 - DeepSeek Harness `0.1.1-rc.2`；
-- upstream DSH commit `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`；
-- Node `^22.19.0 || >=24.0.0`；
+- DeepSeek Harness `0.2.2-rc.5`，需要 Node `>=24.9.0`；
+- 旧版宿主支持 Node `^22.19.0 || >=24.0.0`；
 - pnpm `11.7.0`。
 
 DSH 仍处于 Developer Preview，因此 Sightline 只声明**实际验证过的版本兼容性**，不对未验证的新版本做宽泛承诺。

@@ -289,6 +289,15 @@ test('DSH sightline tool rejects executions without an owning live agent', async
   )
 })
 
+test('portable tool definition validates compareTo before any session or filesystem access', async () => {
+  const tool = createSightlineTool()
+  for (const args of [null, [], { compareTo: 4 }]) {
+    assert.equal(tool.isConcurrencySafe?.(args), false)
+    await assert.rejects(() => tool.execute(args, { signal: TEST_SIGNAL } as never), /optional compareTo string/)
+  }
+  assert.equal(tool.isConcurrencySafe?.({ compareTo: '.' }), true)
+})
+
 test('DSH sightline tool observes caller cancellation before filesystem work', async () => {
   const tool = createSightlineTool()
   const controller = new AbortController()
