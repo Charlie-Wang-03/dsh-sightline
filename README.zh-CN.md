@@ -57,27 +57,26 @@ Sightline 不会把预测结果包装成运行时观测事实。
 
 ## 安装
 
-0.2.1 在 npm 上架后，用以下命令安装到 DSH Web 配置。
+Sightline 0.2.1 支持 DSH `0.1.1-rc.2` 和 `0.2.2-rc.5`，后者需要 Node.js 24.9 或更高版本。将[安装包](https://github.com/Charlie-Wang-03/dsh-sightline/releases/download/v0.2.1/dsh-sightline-0.2.1.tgz)和[校验文件 SHA256SUMS](https://github.com/Charlie-Wang-03/dsh-sightline/releases/download/v0.2.1/SHA256SUMS) 下载到同一目录。
+
+在下载目录核对安装包。Linux 用户运行 `sha256sum -c SHA256SUMS`，macOS 用户运行 `shasum -a 256 -c SHA256SUMS`。PowerShell 用户运行 `Get-FileHash ./dsh-sightline-0.2.1.tgz -Algorithm SHA256`，将输出的哈希值与 `SHA256SUMS` 中的值比对。
+
+校验一致后，在同一目录安装插件并启动 DSH Web。
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.2.1
-```
-
-发布前验证本地包时，在压缩包所在目录运行 `dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz`。使用 DSH `0.1.1-rc.2` 时，即使插件能正常加载，pnpm 也可能提示当前配置缺少宿主的 peer 依赖。验证方法见[安装检查](docs/PACKAGING.md#host-peer-dependency-notice)。
-
-## 使用
-
-安装后启动 DSH Web：
-
-```sh
+dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz
 dsh web
 ```
 
-在一个位于 Git 仓库中的 DSH Session 里，可以直接让 Agent 调用 `sightline`，例如：
+## 使用
+
+在 Web 中选择 Git 仓库里的一个目录，然后问：
 
 ```text
-Use sightline and tell me where the DSH, Codex, and Claude instruction views diverge.
+用 Sightline 看看，在当前目录工作时，各个 Agent 会读哪些指令文件？
 ```
+
+面板里每个指令来源占一行，每个 Agent 占一列。安装时如果看到 peer 依赖提示，可以按[安装检查](docs/PACKAGING.md#host-peer-dependency-notice)确认插件是否已加载。
 
 Sightline 会基于同一个实时 Session `cwd` 与同一个仓库根目录解析三列结果。
 

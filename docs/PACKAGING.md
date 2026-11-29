@@ -15,13 +15,14 @@ The Web view consumes the tool result's replayable `presentationMeta`. Sightline
 
 ## Primary public installation path
 
-Once 0.2.1 is available on npm, install its prebuilt package:
+Download [the 0.2.1 tarball](https://github.com/Charlie-Wang-03/dsh-sightline/releases/download/v0.2.1/dsh-sightline-0.2.1.tgz) and [SHA256SUMS](https://github.com/Charlie-Wang-03/dsh-sightline/releases/download/v0.2.1/SHA256SUMS) to the same directory. Follow the platform-specific checksum instructions in the [installation guide](../README.md#install), then run:
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.2.1
+dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz
+dsh web
 ```
 
-This avoids asking normal users to approve Sightline's own build script at install time. The npm package must contain already-built Host artifacts, the browser client bundle, the DSH bundle patch, both README entry points, packaging notes, and MIT license.
+The release tarball includes the compiled host plugin, browser client, DSH bundle patch, both README files, packaging notes and MIT license. Users can install it without a build step.
 
 The first npm release shipped on 2026-08-24 with both README files. CI checks for both entries in the tarball.
 

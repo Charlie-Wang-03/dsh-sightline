@@ -47,27 +47,26 @@ Sightline never presents a prediction as observed runtime fact.
 
 ## Install
 
-Once 0.2.1 is available on npm, install it in the DSH Web profile:
+Sightline 0.2.1 supports DSH `0.1.1-rc.2` and `0.2.2-rc.5`. The latter requires Node.js 24.9 or later. Download the [installation package](https://github.com/Charlie-Wang-03/dsh-sightline/releases/download/v0.2.1/dsh-sightline-0.2.1.tgz) and [SHA256SUMS](https://github.com/Charlie-Wang-03/dsh-sightline/releases/download/v0.2.1/SHA256SUMS) into the same directory.
+
+From that directory, verify the package before installing. On Linux, run `sha256sum -c SHA256SUMS`. On macOS, run `shasum -a 256 -c SHA256SUMS`. In PowerShell, run `Get-FileHash ./dsh-sightline-0.2.1.tgz -Algorithm SHA256` and compare the hash with the one in `SHA256SUMS`.
+
+When the hashes match, install the package and start DSH Web:
 
 ```sh
-dsh plugin --profile web add dsh-sightline@0.2.1
-```
-
-To test a local build before publication, run `dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz` from the tarball directory. On DSH `0.1.1-rc.2`, pnpm can report missing host peers in the profile even when the plugin loads. See the [installation check](docs/PACKAGING.md#host-peer-dependency-notice).
-
-## Use
-
-Start the DSH Web profile after installation:
-
-```sh
+dsh plugin --profile web add ./dsh-sightline-0.2.1.tgz
 dsh web
 ```
 
-In a DSH session rooted in a Git repository, ask the agent to use the `sightline` tool, for example:
+## Use
+
+Choose a directory in your Git repository and ask:
 
 ```text
-Use sightline and tell me where the DSH, Codex, and Claude instruction views diverge.
+Use Sightline to show which instruction files apply in this directory.
 ```
+
+The panel shows one row per instruction source, with a column for each agent. If installation reports a peer dependency warning, see the [installation check](docs/PACKAGING.md#host-peer-dependency-notice).
 
 Sightline resolves all three views against the same live Session `cwd` and repository root.
 
